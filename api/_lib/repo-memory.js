@@ -1,0 +1,35 @@
+// In-memory twin of repo-neon.js. Used ONLY by the local test server (tests/ and server/dev.mjs --memory).
+// Production never imports this: deps.js throws if DATABASE_URL is missing.
+import { randomUUID } from 'node:crypto';
+
+export function createMemoryRepo() {
+  const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
+  const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
+  const pub = (u) => (u ? { ...u } : null);
+  return {
+    users, sessions, tokens, progress,
+    findUserByEmail: async (e) => pub(byEmail(e)),
+    findUserByGoogle: async (s) => pub([...users.values()].find((u) => u.google_sub === s)),
+    findUserById: async (id) => pub(users.get(id)),
+    createUser: async ({ email, username, pwHash, googleSub, verified }) => {
+      if (byEmail(email)) return null;
+      const u = { id: randomUUID(), email, username, pw_hash: pwHash, google_sub: googleSub, email_verified: verified };
+      users.set(u.id, u); return pub(u);
+    },
+    markVerified: async (id) => { users.get(id).email_verified = true; },
+    linkGoogle: async (id, sub) => { const u = users.get(id); u.google_sub = sub; u.email_verified = true; },
+    setPassword: async (id, h) => { users.get(id).pw_hash = h; },
+    createSession: async (h, userId, exp) => { sessions.set(h, { userId, exp: new Date(exp).getTime() }); },
+    getSessionUser: async (h) => { const s = sessions.get(h); if (!s || s.exp < Date.now()) return null; return pub(users.get(s.userId)); },
+    deleteSession: async (h) => { sessions.delete(h); },
+    deleteUserSessions: async (id) => { for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k); },
+    purgeExpired: async () => {},
+    createEmailToken: async (h, userId, kind, exp) => { tokens.set(h, { userId, kind, exp: new Date(exp).getTime(), used: false }); },
+    peekEmailToken: async (h, kind) => { const t = tokens.get(h); return t && t.kind === kind && !t.used && t.exp > Date.now() ? t.userId : null; },
+    consumeEmailToken: async (h, kind) => { const t = tokens.get(h); if (!t || t.kind !== kind || t.used || t.exp < Date.now()) return null; t.used = true; return t.userId; },
+    rateHit: async (key, sec) => { const n = Date.now(); const r = hits.get(key); if (!r || r.reset < n) { hits.set(key, { count: 1, reset: n + sec * 1000 }); return 1; } r.count += 1; return r.count; },
+    clearHits: async (key) => { hits.delete(key); },
+    getProgress: async (id) => progress.get(id) || null,
+    putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
+  };
+}

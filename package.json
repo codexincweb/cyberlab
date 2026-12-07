@@ -1,0 +1,16 @@
+{
+  "name": "cyberlab",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CyberLab by Codex Inc - a cybersecurity lab simulator for students",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "bash start.sh",
+    "dev": "node server/dev.mjs",
+    "test": "node tests/logic.test.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

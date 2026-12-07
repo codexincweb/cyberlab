@@ -1,0 +1,149 @@
+# CyberLab
+
+Hands-on cybersecurity labs for students, by Codex Inc. A static, installable web app (PWA): no backend, no build step, no accounts, works offline.
+
+## Quickest way to run it locally
+
+In Git Bash, from this folder:
+
+```bash
+bash start.sh
+```
+
+It runs the logic tests, starts a local server on http://localhost:8090 and opens your browser. Use `bash start.sh 8123` for another port. Press Ctrl+C to stop.
+
+## Accounts, Google sign-in and cloud sync (v4: Neon + Google + Brevo on Vercel)
+
+Flow: loading screen, human check (slide-the-piece puzzle), sign in or sign up (Google, or email and a strong password), email verification, welcome tour from the black-hat mascot, then the lab. Progress is saved to the student's account in Neon and also kept on the device.
+
+How it fits together: the website is static files. A small API in `api/` (it runs as one Vercel serverless function) talks to Neon, Google and Brevo. The browser never sees the database or any secret. Login is an HttpOnly session cookie.
+
+Until the keys are added, the app shows "Sign-in is not configured" with a development-only preview button.
+
+### Setup, step by step
+
+**1. Neon (database)**
+- In the Neon console open your project, then **SQL Editor**, paste all of `db/schema.sql` and run it.
+- **Connection details**: copy the **pooled** connection string. That is `DATABASE_URL`.
+
+**2. Google (sign-in)**
+- https://console.cloud.google.com > create or pick a project > **APIs & Services > OAuth consent screen**: choose External, fill the app name, support email and developer email, and publish it to production (otherwise only test users can sign in).
+- **Credentials > Create credentials > OAuth client ID > Web application**.
+- **Authorized JavaScript origins**: add `http://localhost:8090` (local testing) and your live address, for example `https://cyberlab.vercel.app`.
+- Leave **Authorized redirect URIs** empty (the pop-up flow does not use one).
+- Copy the **Client ID** and **Client secret**.
+
+**3. Brevo (emails)**
+- https://app.brevo.com > **Senders, Domains & Dedicated IPs** > add and verify a sender (an email address or your domain). That address is `MAIL_FROM`.
+- **SMTP & API > API keys > Generate a new API key**. That is `BREVO_API_KEY`.
+- For good inbox delivery, authenticate your domain in Brevo (the DKIM and DMARC records). A free Gmail-address sender often lands in spam.
+
+**4. Test on your laptop**
+- Copy `.env.example` to `.env` and fill in the values (`APP_URL=http://localhost:8090`).
+- Run `bash start.sh`. The first run also runs `npm install`.
+- Sign up with an email (check the inbox for the link), then try Google.
+
+**5. Deploy on Vercel**
+- Push the project to GitHub, then in Vercel choose **Add New > Project** and import the repo (no build settings needed).
+- **Settings > Environment Variables**: add `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_FROM_NAME`, and `APP_URL` (your live address, no trailing slash). Redeploy.
+- Add the live address to the Google client's **Authorized JavaScript origins**.
+- GitHub Pages cannot run the API, so use Vercel for the whole site.
+
+### Security notes (read these)
+
+- Passwords are stored only as salted scrypt hashes. Session tokens and email links are stored only as SHA-256 hashes. Every database query is parameterised.
+- The password rules run in the browser and again on the server. Login and sign-up errors are generic so nobody can discover which emails have accounts. The server also rate-limits by IP and account.
+- All state-changing calls need a custom header and a same-origin check (CSRF defence). `vercel.json` adds HSTS, `X-Frame-Options`, and other headers.
+- The human-check puzzle is a speed bump for lazy scripts. A determined attacker can read its answer from the page. If you get bot sign-ups, add Cloudflare Turnstile or reCAPTCHA and verify it in `api/auth/[action].js`.
+- Progress and XP are sent by the student's own browser, so a technical student can edit their own record. The certificate is a participation certificate and says so.
+- Sign-in is by email. The username is the display name.
+- "Keep me signed in" is off by default (12-hour session) so shared university computers are safe. Ticked, it lasts 30 days.
+- Never commit `.env`. It is in `.gitignore`. If a secret leaks, rotate it in Neon, Google or Brevo.
+
+## The five labs
+
+| Lab | What students do | XP |
+|---|---|---|
+| Phishing Inbox | Triage 10 emails (6 phishing, 4 real), inspect sender and link, get a breakdown of every red flag | 100 |
+| Link Inspector | Judge 12 URLs; each answer shows the URL split into scheme, subdomain and real owner | 96 |
+| Password Lab | Strength meter with crack-time estimates, a live dictionary attack on leaked SHA-256 hashes, salting demo, quiz | 85 |
+| Traffic Analysis | Flag evidence in 4 fictional packet captures: cleartext login, port scan, DNS beaconing, ARP spoofing | 100 |
+| Crypto Puzzles | 6 capture-the-flag puzzles (Caesar, Base64, hex, binary, Vigenere, layered boss) with a built-in decoder toolbox | 140 |
+
+Plus levels and ranks, 12 badges, a daily streak, and a downloadable completion certificate (see below).
+
+## What's new in v2
+
+- **Security Tips** (was #CyberAwareWednesday): a new tip every **5 minutes**, chosen from the clock so everyone sees the same tip at the same time. 21 tips for everyday users and 18 for developers, with All / Everyday / Developers filters, a live countdown, and a one-tap shareable image. The home screen card updates by itself too.
+- **Learn tab**: two illustrated articles, each ending in a 3-question quiz worth XP.
+  - *The story of John the Ripper*: how it began in 1996, the timeline, how its cracking modes work, and why defenders use it. Facts are sourced (links at the end of the article); where the sources are silent, such as the origin of the name, the article says so.
+  - *ASCII and how passwords get cracked*: an ASCII chart, a live character-to-number explorer, a character-set calculator, and a brute-force counter demo that really cracks a made-up 3-4 letter password with SHA-256 on the device.
+- **Completion certificate**: unlocks when every challenge in all 5 labs is solved (521 XP in total from the labs, and the Learn quizzes add 30 more). The student enters their name and gets a designed A4 landscape certificate with a guilloche border, gold seal, signature and the **CODEX HACKLAB** wordmark under "Chief Executive Officer". Download as **PDF** or **PNG**, or share. It is drawn entirely in code, so it works offline.
+
+### Changing the certificate
+- Signatory name and title: `ceo` and `ceoTitle` in `js/config.js`.
+- Colours, wording, signature scribble and wordmark: `js/certificate.js` (`signature()` and `wordmark()` are the two designed pieces).
+- The certificate ID is a reference code built from the name, date and XP. It is **not** a verification system, and the certificate says it is a participation certificate for a self-paced simulation, not an accredited qualification. If you later want certificates employers can verify, that needs a small backend that stores issued IDs.
+
+## Deploy from a phone (no laptop)
+
+**Netlify Drop (fastest):** open app.netlify.com/drop in your browser, then upload the unzipped folder (or the zip, if your browser offers it). You get a live HTTPS link.
+
+**GitHub Pages:** create a repo, upload all files (keep the folder structure), then Settings, Pages, deploy from the `main` branch root.
+
+**Vercel / Cloudflare Pages:** import the repo, framework preset "Other", no build command, output directory `/`.
+
+It must be served over **HTTPS** (all of the above do this) for install-to-home-screen and offline mode to work. Opening `index.html` straight from storage will not run, because it uses ES modules.
+
+## Customise
+
+- `js/config.js`: app name, brand, hashtag.
+- `js/tips.js`: add tips to the `EVERYONE` or `DEV` lists. `ROTATE_MS` sets how often the tip changes (default 5 minutes).
+- `js/data/learn.js`: edit or add Learn articles and quiz questions.
+- `js/data/emails.js`, `links.js`, `traffic.js`: add scenarios. Keep them fictional.
+- `js/labs/crypto.js`: add puzzles to `PUZZLES`.
+- `css/styles.css`: colours are variables at the top.
+
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v6` in this release, so use `cyberlab-v7` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+
+## Tests
+
+```
+node tests/logic.test.mjs
+```
+
+Checks SHA-256 against known vectors, every cipher round trip, that all 6 crypto puzzles are solvable with the toolbox, URL parsing against every link answer, traffic mission data, that the password lab's sample accounts crack or survive as the lesson says, the 5-minute tip rotation, the ASCII and keyspace maths quoted in the articles, that the PDF writer produces a structurally valid file, and the certificate and store rules. Needs only Node 18+.
+
+## Safety and privacy
+
+- Everything is a simulation. All brands, banks, telcos and people are fictional; packet captures use reserved documentation IP ranges.
+- The password lab only attacks its own sample accounts. Students are told to use made-up passwords; nothing typed is stored or sent.
+- Progress is stored only in the student's browser (localStorage). A backup can be copied and restored from the Profile page.
+- A strict Content-Security-Policy is set in `index.html` (no inline scripts, no third-party requests), and the UI is built without `innerHTML` on dynamic data.
+- The strength estimator is a teaching model with a few hundred words; real attackers use far bigger lists. It says so in the app.
+
+## Structure
+
+```
+index.html  manifest.webmanifest  sw.js
+css/styles.css
+js/app.js (router)  views.js  ui.js  store.js  game.js  badges.js  tips.js  pwa.js  config.js
+js/learn.js  certview.js  certificate.js
+js/labs/    phishing  links  password  traffic  crypto
+js/lib/     sha256  ciphers  url  strength  ascii  pdf
+js/data/    emails  links  traffic  wordlists  learn
+icons/      tests/
+```
+
+## Push to GitHub (from Git Bash, in the project folder)
+
+```
+git init
+git add .
+git commit -m "CyberLab v2: security tips, learn section, certificate"
+git branch -M main
+git remote add origin https://github.com/YOURUSERNAME/cyberlab.git
+git push -u origin main
+```
+
+Then in the repo go to Settings, Pages, deploy from the `main` branch root. If the repo already exists from v1, skip `git init` and `git remote add`, and just `git add .`, `git commit` and `git push`. Remember to keep the bumped `VERSION` in `sw.js`.

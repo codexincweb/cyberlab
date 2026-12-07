@@ -1,0 +1,61 @@
+// All database access lives here (Neon Postgres over HTTPS). Every query is parameterised.
+export function createNeonRepo(url) {
+  if (!url) throw new Error('DATABASE_URL is not set');
+  // The driver is loaded on first use, so the site still starts (and says "not configured") before npm install.
+  let driver = null;
+  const sql = async (strings, ...vals) => {
+    driver ||= import('@neondatabase/serverless').then((m) => m.neon(url));
+    return (await driver)(strings, ...vals);
+  };
+  const one = async (p) => (await p)[0] || null;
+  return {
+    findUserByEmail: (email) => one(sql`SELECT id, email, username, pw_hash, google_sub, email_verified FROM users WHERE email = ${email}`),
+    findUserByGoogle: (sub) => one(sql`SELECT id, email, username, pw_hash, google_sub, email_verified FROM users WHERE google_sub = ${sub}`),
+    findUserById: (id) => one(sql`SELECT id, email, username, pw_hash, google_sub, email_verified FROM users WHERE id = ${id}`),
+    createUser: ({ email, username, pwHash, googleSub, verified }) => one(sql`
+      INSERT INTO users (email, username, pw_hash, google_sub, email_verified)
+      VALUES (${email}, ${username}, ${pwHash}, ${googleSub}, ${verified})
+      ON CONFLICT (email) DO NOTHING
+      RETURNING id, email, username, pw_hash, google_sub, email_verified`),
+    markVerified: (id) => sql`UPDATE users SET email_verified = true WHERE id = ${id}`,
+    linkGoogle: (id, sub) => sql`UPDATE users SET google_sub = ${sub}, email_verified = true WHERE id = ${id}`,
+    setPassword: (id, hash) => sql`UPDATE users SET pw_hash = ${hash} WHERE id = ${id}`,
+
+    createSession: (tokenHash, userId, expiresAt) => sql`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (${tokenHash}, ${userId}, ${expiresAt})`,
+    getSessionUser: (tokenHash) => one(sql`
+      SELECT u.id, u.email, u.username, u.google_sub, u.email_verified
+      FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()`),
+    deleteSession: (tokenHash) => sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`,
+    deleteUserSessions: (userId) => sql`DELETE FROM sessions WHERE user_id = ${userId}`,
+    purgeExpired: async () => { await sql`DELETE FROM sessions WHERE expires_at < now()`; await sql`DELETE FROM email_tokens WHERE expires_at < now()`; await sql`DELETE FROM rate_hits WHERE reset_at < now()`; },
+
+    createEmailToken: (tokenHash, userId, kind, expiresAt) => sql`INSERT INTO email_tokens (token_hash, user_id, kind, expires_at) VALUES (${tokenHash}, ${userId}, ${kind}, ${expiresAt})`,
+    peekEmailToken: async (tokenHash, kind) => {
+      const row = await one(sql`SELECT user_id FROM email_tokens WHERE token_hash = ${tokenHash} AND kind = ${kind} AND used = false AND expires_at > now()`);
+      return row ? row.user_id : null;
+    },
+    /** Marks the token used and returns the user id, or null if it is wrong, used or expired. */
+    consumeEmailToken: async (tokenHash, kind) => {
+      const row = await one(sql`UPDATE email_tokens SET used = true WHERE token_hash = ${tokenHash} AND kind = ${kind} AND used = false AND expires_at > now() RETURNING user_id`);
+      return row ? row.user_id : null;
+    },
+
+    /** Counts a hit in a rolling window and returns the new count. */
+    rateHit: async (key, windowSec) => {
+      const row = await one(sql`
+        INSERT INTO rate_hits (key, count, reset_at) VALUES (${key}, 1, now() + (${windowSec}::int * interval '1 second'))
+        ON CONFLICT (key) DO UPDATE SET
+          count = CASE WHEN rate_hits.reset_at < now() THEN 1 ELSE rate_hits.count + 1 END,
+          reset_at = CASE WHEN rate_hits.reset_at < now() THEN now() + (${windowSec}::int * interval '1 second') ELSE rate_hits.reset_at END
+        RETURNING count`);
+      return Number(row.count);
+    },
+    clearHits: (key) => sql`DELETE FROM rate_hits WHERE key = ${key}`,
+
+    getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },
+    putProgress: (userId, json) => sql`
+      INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())
+      ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+  };
+}
