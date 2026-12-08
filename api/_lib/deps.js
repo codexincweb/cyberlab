@@ -25,6 +25,30 @@ export async function sendMail({ to, subject, html }) {
   if (!res.ok) throw new Error(`Brevo responded ${res.status}`);
 }
 
+/** Creates a Flutterwave hosted-checkout link. Returns the URL. */
+export async function flwInit(payload) {
+  if (override.flwInit) return override.flwInit(payload);
+  const res = await fetch('https://api.flutterwave.com/v3/payments', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j || j.status !== 'success' || !j.data || !j.data.link) throw new Error(`flutterwave init failed (${res.status})`);
+  return j.data.link;
+}
+
+/** Asks Flutterwave (not the browser) what really happened to a transaction. */
+export async function flwVerify(id) {
+  if (override.flwVerify) return override.flwVerify(id);
+  const res = await fetch(`https://api.flutterwave.com/v3/transactions/${encodeURIComponent(id)}/verify`, {
+    headers: { Authorization: `Bearer ${process.env.FLW_SECRET_KEY}` },
+  });
+  const j = await res.json().catch(() => null);
+  if (!res.ok || !j) throw new Error(`flutterwave verify failed (${res.status})`);
+  return j; // { status: 'success', data: { status: 'successful', tx_ref, amount, currency, id } }
+}
+
 /** Trades the one-time code from Google's popup for the signed-in person's identity claims. */
 export async function googleExchange(code) {
   if (override.googleExchange) return override.googleExchange(code);

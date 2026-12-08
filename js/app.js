@@ -5,6 +5,8 @@ import { registerLabs, labsDone } from './game.js';
 import { home, labView, tipsView, profileView } from './views.js';
 import { learnIndex, articleView } from './learn.js';
 import { certificateView } from './certview.js';
+import { payView } from './payview.js';
+import { needsPay } from './auth/session.js';
 import { registerServiceWorker } from './pwa.js';
 import { APP } from './config.js';
 import { startSession } from './auth/session.js';
@@ -51,7 +53,8 @@ function boot() {
     paintTabs(hash);
     let m;
     let title = APP.name;
-    if ((m = hash.match(/^#\/lab\/([a-z]+)$/))) {
+    if (hash === '#/pay' || (needsPay() && /^#\/(lab\/|certificate)/.test(hash))) { payView(root); title = `Unlock · ${APP.name}`; }
+    else if ((m = hash.match(/^#\/lab\/([a-z]+)$/))) {
       labView(root, m[1], cleanup);
       const lab = LABS.find((l) => l.id === m[1]);
       if (lab) title = `${lab.title} · ${APP.name}`;

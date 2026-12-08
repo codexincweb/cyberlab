@@ -1,11 +1,11 @@
 // Offline support. Bump VERSION whenever you change any file so phones fetch the update.
-const VERSION = 'cyberlab-v6';
+const VERSION = 'cyberlab-v7';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   'js/app.js', 'js/badges.js', 'js/config.js', 'js/game.js', 'js/pwa.js', 'js/store.js', 'js/tips.js', 'js/ui.js', 'js/views.js',
   'js/auth/backend.js', 'js/auth/hacker.js', 'js/auth/loader.js', 'js/auth/onboarding.js', 'js/auth/policy.js', 'js/auth/puzzle.js', 'js/auth/screens.js', 'js/auth/session.js',
-  'js/learn.js', 'js/certificate.js', 'js/certview.js', 'js/certpreview.js',
+  'js/learn.js', 'js/certificate.js', 'js/certview.js', 'js/certpreview.js', 'js/payview.js',
   'js/data/emails.js', 'js/data/links.js', 'js/data/traffic.js', 'js/data/wordlists.js', 'js/data/learn.js',
   'js/lib/ciphers.js', 'js/lib/sha256.js', 'js/lib/strength.js', 'js/lib/url.js', 'js/lib/ascii.js', 'js/lib/pdf.js',
   'js/labs/index.js', 'js/labs/phishing.js', 'js/labs/links.js', 'js/labs/password.js', 'js/labs/traffic.js', 'js/labs/crypto.js',

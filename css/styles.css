@@ -333,3 +333,9 @@ body.auth-mode main { padding-bottom: 24px; }
 .ob-dots { display: flex; justify-content: center; gap: 8px; } .ob-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line2); }
 .ob-dots i.seen { background: rgba(52, 245, 165, .45); } .ob-dots i.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .boot-logo, .hacker svg, .ob-bubble.pop, .auth-card { animation: none; } .hacker.throwing .hk-msg { animation: none; opacity: 0; } }
+
+/* ===== v5: payments ===== */
+.paycard .price { display: flex; align-items: baseline; gap: 10px; } .paycard .price b { font-size: 2.2rem; color: var(--accent); }
+.perks li { align-items: flex-start; color: var(--text); } .perks li svg { flex: none; margin-top: 3px; }
+.paybanner { border: 1px solid rgba(52, 245, 165, .5); background: linear-gradient(180deg, #0d1c1a, #0a1217); box-shadow: 0 0 26px rgba(52, 245, 165, .12); }
+.lab-card.locked { opacity: .72; } .lab-card.locked .chip { display: inline-flex; align-items: center; gap: 4px; }

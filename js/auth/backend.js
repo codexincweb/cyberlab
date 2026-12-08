@@ -47,6 +47,7 @@ export function friendlyError(e, mode = 'signin') {
   if (code === 'too_many') return 'Too many attempts. Wait a few minutes and try again.';
   if (code === 'weak_password') return 'That password was rejected as too weak. Pick a longer one.';
   if (code === 'google_failed') return 'Google sign-in did not complete. Please try again.';
+  if (code === 'unknown_payment') return 'We could not match that payment to your account.';
   if (code === 'bad_token') return 'That link has expired or was already used. Request a new one.';
   if (code === 'invalid_input') return 'Please check the details you entered.';
   if (code === 'forbidden') return 'The request was blocked. Reload the page and try again.';
@@ -92,6 +93,11 @@ export async function resendVerification(email) { await call('auth/resend', { me
 export async function sendReset(email) { await call('auth/forgot', { method: 'POST', body: { email } }); }
 export async function resetPassword(token, password) { await call('auth/reset', { method: 'POST', body: { token, password } }); }
 export async function signOutUser() { await call('auth/logout', { method: 'POST' }); }
+
+// ---- payments (Flutterwave). The server decides the price and whether a payment really succeeded. ----
+/** Returns { link } to send the student to Flutterwave's checkout, or { paid: true } if already paid. */
+export async function startPayment() { return call('pay/start', { method: 'POST', body: {} }); }
+export async function confirmPayment(txRef, transactionId) { return call('pay/confirm', { method: 'POST', body: { tx_ref: txRef, transaction_id: String(transactionId) } }); }
 
 // ---- progress: one private row per student in Neon ----
 export async function loadCloud() {

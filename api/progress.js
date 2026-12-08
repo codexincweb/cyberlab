@@ -1,6 +1,7 @@
 import { repo } from './_lib/deps.js';
 import { sha256, parseCookies, COOKIE, sameOriginPost } from './_lib/security.js';
 import { sanitize } from '../js/store.js';
+import { isPaid } from './_lib/pay.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -20,7 +21,9 @@ export default async function handler(req, res) {
       let parsed;
       try { parsed = JSON.parse(raw); } catch { return res.status(400).json({ error: 'invalid_input' }); }
       // Re-clean on the server so only known, bounded fields are ever stored.
-      await repo().putProgress(user.id, JSON.stringify(sanitize(parsed)));
+      const clean = sanitize(parsed);
+      if (!(await isPaid(user.id))) { clean.labs = {}; clean.xp = 0; clean.badges = {}; clean.cert = null; } // no record of lab progress or a certificate without payment
+      await repo().putProgress(user.id, JSON.stringify(clean));
       return res.status(200).json({ ok: true });
     }
     res.setHeader('Allow', 'GET, PUT');

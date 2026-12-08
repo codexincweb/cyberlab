@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
+  const repoPay = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
   return {
@@ -29,6 +30,11 @@ export function createMemoryRepo() {
     consumeEmailToken: async (h, kind) => { const t = tokens.get(h); if (!t || t.kind !== kind || t.used || t.exp < Date.now()) return null; t.used = true; return t.userId; },
     rateHit: async (key, sec) => { const n = Date.now(); const r = hits.get(key); if (!r || r.reset < n) { hits.set(key, { count: 1, reset: n + sec * 1000 }); return 1; } r.count += 1; return r.count; },
     clearHits: async (key) => { hits.delete(key); },
+    payments: new Map(),
+    createPayment: async (ref, userId, amount, currency) => { repoPay.set(ref, { tx_ref: ref, user_id: userId, amount, currency, status: 'pending', flw: null }); },
+    getPayment: async (ref) => (repoPay.get(ref) ? { ...repoPay.get(ref) } : null),
+    markPaymentPaid: async (ref, flwId) => { const p = repoPay.get(ref); if (!p || p.status !== 'pending') return false; if ([...repoPay.values()].some((x) => x.flw === String(flwId))) return false; p.status = 'paid'; p.flw = String(flwId); return true; },
+    hasPaid: async (userId) => [...repoPay.values()].some((p) => p.user_id === userId && p.status === 'paid'),
     getProgress: async (id) => progress.get(id) || null,
     putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
   };

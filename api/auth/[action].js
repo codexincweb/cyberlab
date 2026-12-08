@@ -4,9 +4,10 @@ import { hashPassword, verifyPassword, sha256, newToken, parseCookies, COOKIE, s
 import { sendVerifyEmail, sendResetEmail } from '../_lib/mail.js';
 import { passwordCheck, validEmail, validUsername } from '../../js/auth/policy.js';
 import { cleanName } from '../../js/store.js';
+import { paymentsOn, price, CURRENCY, isPaid } from '../_lib/pay.js';
 
 const HOUR = 3600 * 1000;
-const view = (u) => ({ uid: u.id, email: u.email, name: u.username, verified: !!u.email_verified, google: !!u.google_sub });
+const view = async (u) => ({ uid: u.id, email: u.email, name: u.username, verified: !!u.email_verified, google: !!u.google_sub, paid: await isPaid(u.id) });
 const bad = (res, code, error, extra = {}) => res.status(code).json({ error, ...extra });
 const lc = (e) => String(e || '').trim().toLowerCase();
 
@@ -26,14 +27,14 @@ const actions = {
   async config(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     const db = !!process.env.DATABASE_URL;
-    return res.status(200).json({ configured: db, google: process.env.GOOGLE_CLIENT_ID || '', email: !!process.env.BREVO_API_KEY });
+    return res.status(200).json({ configured: db, google: process.env.GOOGLE_CLIENT_ID || '', email: !!process.env.BREVO_API_KEY, payments: paymentsOn() ? { amount: price(), currency: CURRENCY } : null });
   },
 
   async me(req, res) {
     const tok = parseCookies(req.headers.cookie)[COOKIE];
     const user = tok ? await repo().getSessionUser(sha256(tok)) : null;
     if (!user) return bad(res, 401, 'unauthorized');
-    return res.status(200).json({ user: view(user) });
+    return res.status(200).json({ user: await view(user) });
   },
 
   async register(req, res) {
@@ -84,7 +85,7 @@ const actions = {
     if (!user.email_verified) return bad(res, 403, 'unverified', { email: em });
     await repo().clearHits(key);
     await startSession(req, res, user, !!remember);
-    return res.status(200).json({ user: view(user) });
+    return res.status(200).json({ user: await view(user) });
   },
 
   async google(req, res) {
@@ -106,7 +107,7 @@ const actions = {
       }
     }
     await startSession(req, res, user, false);
-    return res.status(200).json({ user: view(user) });
+    return res.status(200).json({ user: await view(user) });
   },
 
   async forgot(req, res) {

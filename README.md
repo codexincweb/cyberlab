@@ -49,6 +49,33 @@ Until the keys are added, the app shows "Sign-in is not configured" with a devel
 - Add the live address to the Google client's **Authorized JavaScript origins**.
 - GitHub Pages cannot run the API, so use Vercel for the whole site.
 
+### Payments with Flutterwave (v5)
+
+Students pay a one-time fee (default NGN 1,000) before they can use the labs. Learn articles and Security Tips stay free. Payments switch on only when `FLW_SECRET_KEY` is set, so without it the app is free.
+
+**Setup**
+1. Create a Flutterwave account at https://flutterwave.com and open **Settings > API keys**. Use the **test** keys first, with the test mode switch on.
+2. Copy the **Secret key** (`FLWSECK_TEST-...` for test, `FLWSECK-...` for live). Never share it or put it in the code.
+3. **Settings > Webhooks**: set the URL to `https://YOUR-SITE/api/pay/webhook`, type a secret hash of your choice (a long random string), and tick the charge-completed event. Use that same string as `FLW_WEBHOOK_HASH`.
+4. In `db/schema.sql` the new `payments` table is at the bottom. Run the whole file again in the Neon SQL Editor (it is safe to repeat).
+5. Add to Vercel (and `.env` for local testing): `FLW_SECRET_KEY`, `FLW_WEBHOOK_HASH`, and optionally `PRICE_NGN` (a whole number of naira, default 1000).
+6. Test with Flutterwave's test cards, then switch to live keys and redeploy.
+
+**How it stays safe**
+- The price, currency and "paid" decision live on the server. The browser only gets sent to Flutterwave's checkout page and comes back with a reference.
+- When the student returns, the server asks Flutterwave directly whether that transaction really succeeded, for the right amount, in NGN, with our own reference, for the student who is logged in. Anything else is ignored.
+- The webhook covers students who close the tab before returning. It is accepted only with your secret hash and is re-verified with Flutterwave.
+- Unpaid accounts cannot store lab progress or a certificate on the server.
+
+**Honest limits**
+- The labs are static code in the browser. A technical student could unlock the lab screens on their own device by editing the page. They still get no saved progress and no server-side record. If you need stronger protection, the next step is to move lab content behind the API.
+- Refunds, disputes and receipts are handled in your Flutterwave dashboard. Decide a refund policy before launch and put a support contact in `js/config.js` (`support`) so it shows on the payment page.
+- Check Flutterwave's rules for your business type, and whether your certificate wording fits them. It is described everywhere as a participation certificate, not an accredited qualification.
+
+### Publishing in one command
+
+From Git Bash in the project folder: `bash push.sh "what changed"`. It runs the tests, refuses to push if `.env` would be included, commits, and pushes. Vercel redeploys on its own after each push.
+
 ### Security notes (read these)
 
 - Passwords are stored only as salted scrypt hashes. Session tokens and email links are stored only as SHA-256 hashes. Every database query is parameterised.
@@ -104,7 +131,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v6` in this release, so use `cyberlab-v7` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v7` in this release, so use `cyberlab-v8` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 

@@ -41,3 +41,16 @@ CREATE TABLE IF NOT EXISTS rate_hits (
   count    integer NOT NULL,
   reset_at timestamptz NOT NULL
 );
+
+-- One row per payment attempt. 'paid' only after the server has verified it with Flutterwave.
+CREATE TABLE IF NOT EXISTS payments (
+  tx_ref     text PRIMARY KEY,
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount     integer NOT NULL,
+  currency   text NOT NULL,
+  status     text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid')),
+  flw_id     text UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  paid_at    timestamptz
+);
+CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);

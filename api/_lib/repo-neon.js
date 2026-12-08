@@ -53,6 +53,12 @@ export function createNeonRepo(url) {
     },
     clearHits: (key) => sql`DELETE FROM rate_hits WHERE key = ${key}`,
 
+    createPayment: (txRef, userId, amount, currency) => sql`INSERT INTO payments (tx_ref, user_id, amount, currency) VALUES (${txRef}, ${userId}, ${amount}, ${currency})`,
+    getPayment: (txRef) => one(sql`SELECT tx_ref, user_id, amount, currency, status FROM payments WHERE tx_ref = ${txRef}`),
+    /** Atomically flips pending -> paid. Returns true only for the call that did it. */
+    markPaymentPaid: async (txRef, flwId) => !!(await one(sql`UPDATE payments SET status = 'paid', flw_id = ${String(flwId)}, paid_at = now() WHERE tx_ref = ${txRef} AND status = 'pending' RETURNING tx_ref`)),
+    hasPaid: async (userId) => !!(await one(sql`SELECT 1 AS ok FROM payments WHERE user_id = ${userId} AND status = 'paid' LIMIT 1`)),
+
     getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },
     putProgress: (userId, json) => sql`
       INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())
