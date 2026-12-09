@@ -240,6 +240,7 @@ function accountCard() {
     h('div', { class: 'row between' },
       h('div', {}, h('b', {}, user.name || 'Signed in'), h('div', { class: 'small muted' }, user.email || 'Offline session')),
       h('span', { class: `chip ${tone}`, 'data-sync': status }, label)),
+    user.admin ? h('a', { class: 'btn small', href: '#/admin', 'data-admin-link': '' }, 'Payment claims (admin)') : null,
     h('button', { class: 'btn small danger', type: 'button', onClick: () => signOut() }, 'Sign out'));
 }
 

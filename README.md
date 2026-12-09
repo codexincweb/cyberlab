@@ -49,6 +49,38 @@ Until the keys are added, the app shows "Sign-in is not configured" with a devel
 - Add the live address to the Google client's **Authorized JavaScript origins**.
 - GitHub Pages cannot run the API, so use Vercel for the whole site.
 
+### Payments by manual bank transfer (v6, no payment provider needed)
+
+Use this while you cannot get a payment provider verified. Students send the fee to your bank account and you approve them in an admin page.
+
+**How it works**
+1. The student sees the price, your bank details and a personal reference code such as `CL-7K3Q9X`.
+2. They transfer the money and put the code in the transfer narration. They then tap **I have paid** and enter the name on the account they paid from.
+3. You get an email (through Brevo) with the claim. Open **Profile > Payment claims (admin)**, check your bank app for a matching credit, and tap **Approve** (or **Reject**).
+4. The student is emailed and the labs unlock.
+
+**Setup**
+1. Run the whole of `db/schema.sql` again in the Neon SQL Editor (it adds the `payment_claims` table; it is safe to repeat).
+2. Add these to Vercel (and `.env` for local testing), then redeploy:
+
+| Name | Value |
+|---|---|
+| `BANK_NAME` | Your bank, for example `Moniepoint` |
+| `BANK_ACCOUNT_NUMBER` | The account students pay into |
+| `BANK_ACCOUNT_NAME` | The name on that account |
+| `ADMIN_EMAILS` | Your email (comma-separate more admins). Must be the verified email you sign in with |
+| `PRICE_NGN` | Optional, default `1000` |
+
+3. Sign in with the admin email. Admins are never paywalled, so you can test the whole app, and you will see the admin link on Profile.
+
+Rules: manual mode runs only when `FLW_SECRET_KEY` is not set. If you later get Flutterwave approved, add its keys and the app switches to automatic payments.
+
+**Keep it honest and safe**
+- Approve only when you can see the money in your bank app. The reference code and sender name help you match it.
+- Rejecting a claim lets the student send a new one.
+- Only people listed in `ADMIN_EMAILS` can approve, and the server checks that on every call.
+- Refund and support: put a contact in `js/config.js` (`support`) so it shows on the payment page.
+
 ### Payments with Flutterwave (v5)
 
 Students pay a one-time fee (default NGN 1,000) before they can use the labs. Learn articles and Security Tips stay free. Payments switch on only when `FLW_SECRET_KEY` is set, so without it the app is free.
@@ -131,7 +163,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v7` in this release, so use `cyberlab-v8` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v8` in this release, so use `cyberlab-v9` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 

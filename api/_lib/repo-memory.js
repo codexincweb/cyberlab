@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
-  const repoPay = new Map();
+  const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
   return {
@@ -35,6 +35,12 @@ export function createMemoryRepo() {
     getPayment: async (ref) => (repoPay.get(ref) ? { ...repoPay.get(ref) } : null),
     markPaymentPaid: async (ref, flwId) => { const p = repoPay.get(ref); if (!p || p.status !== 'pending') return false; if ([...repoPay.values()].some((x) => x.flw === String(flwId))) return false; p.status = 'paid'; p.flw = String(flwId); return true; },
     hasPaid: async (userId) => [...repoPay.values()].some((p) => p.user_id === userId && p.status === 'paid'),
+    claims: new Map(),
+    findPendingManualPayment: async (userId) => { const p = [...repoPay.values()].reverse().find((x) => x.user_id === userId && x.status === 'pending' && /^CL-[A-Z2-9]{6}$/.test(x.tx_ref)); return p ? { ...p } : null; },
+    upsertClaim: async (ref, userId, sender, note) => { claimsM.set(ref, { tx_ref: ref, user_id: userId, sender_name: sender, note, claimed_at: new Date().toISOString() }); },
+    getClaim: async (ref) => (claimsM.get(ref) ? { ...claimsM.get(ref) } : null),
+    listClaims: async () => [...claimsM.values()].filter((c) => repoPay.get(c.tx_ref)?.status === 'pending').map((c) => { const u = users.get(c.user_id); const p = repoPay.get(c.tx_ref); return { ...c, email: u.email, username: u.username, amount: p.amount, currency: p.currency }; }),
+    deleteClaim: async (ref) => { claimsM.delete(ref); },
     getProgress: async (id) => progress.get(id) || null,
     putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
   };

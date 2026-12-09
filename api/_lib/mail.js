@@ -12,4 +12,6 @@ const wrap = (title, body, btn, url) => `<!doctype html><html><body style="margi
 </table></td></tr></table></body></html>`;
 
 export const sendVerifyEmail = (to, name, url) => sendMail({ to, subject: 'Verify your CyberLab account', html: wrap(`Welcome, ${name}`, 'Confirm your email address to unlock the labs. This link works for 24 hours.', 'Verify my email', url) });
+export const sendClaimAdminEmail = (to, who, amount, ref, sender, url) => sendMail({ to, subject: `CyberLab payment claim ${ref}`, html: wrap('New payment claim', `${esc(who)} says they paid NGN ${esc(amount)}.<br>Reference: <b>${esc(ref)}</b><br>Paid from account name: <b>${esc(sender)}</b><br><br>Check your bank app for a matching credit, then approve or reject it.`, 'Open the admin page', url) });
+export const sendApprovedEmail = (to, name, url) => sendMail({ to, subject: 'Your CyberLab payment is confirmed', html: wrap('Payment confirmed', `Hi ${esc(name)}, your payment was confirmed. All 5 labs and your certificate are now unlocked.`, 'Open CyberLab', url) });
 export const sendResetEmail = (to, name, url) => sendMail({ to, subject: 'Reset your CyberLab password', html: wrap('Reset your password', `Hi ${esc(name)}, use the button below to choose a new password. This link works for 1 hour and only once.`, 'Choose a new password', url) });

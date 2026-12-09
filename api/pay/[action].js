@@ -1,11 +1,15 @@
 // Flutterwave payments. The amount, currency and "paid" decision are all made here on the server.
-import { timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual, randomInt } from 'node:crypto';
 import { repo, flwInit, flwVerify } from '../_lib/deps.js';
-import { paymentsOn, price, CURRENCY } from '../_lib/pay.js';
+import { flwOn, manualOn, price, CURRENCY, bankDetails, isAdmin, adminEmails } from '../_lib/pay.js';
+import { sendClaimAdminEmail, sendApprovedEmail } from '../_lib/mail.js';
 import { sha256, newToken, parseCookies, COOKIE, sameOriginPost, appUrl, clientIp } from '../_lib/security.js';
 
 const bad = (res, code, error) => res.status(code).json({ error });
 const REF = /^CL-[A-Za-z0-9_-]{8,64}$/;
+const MREF = /^CL-[A-Z2-9]{6}$/;
+const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I so people can read it out
+const newManualRef = () => `CL-${Array.from({ length: 6 }, () => ALPHA[randomInt(ALPHA.length)]).join('')}`;
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -77,14 +81,93 @@ const actions = {
     }
     return res.status(200).json({ ok: true });
   },
+
+  // ---------- manual bank transfer ----------
+  /** Gives the student their personal reference code and the account to pay into. */
+  async manual(req, res) {
+    const user = await userFrom(req);
+    if (!user) return bad(res, 401, 'unauthorized');
+    if (await repo().hasPaid(user.id)) return res.status(200).json({ paid: true });
+    if ((await repo().rateHit(`manualref:${user.id}`, 3600)) > 20) return bad(res, 429, 'too_many');
+    let pay = await repo().findPendingManualPayment(user.id);
+    for (let i = 0; !pay && i < 5; i++) {
+      const ref = newManualRef();
+      try { await repo().createPayment(ref, user.id, price(), CURRENCY); pay = { tx_ref: ref, amount: price() }; } catch { /* reference collision, try another */ }
+    }
+    if (!pay) return bad(res, 500, 'server');
+    const claim = await repo().getClaim(pay.tx_ref);
+    return res.status(200).json({ ref: pay.tx_ref, amount: pay.amount, currency: CURRENCY, bank: bankDetails(), claimed: !!claim });
+  },
+
+  /** The student says "I have paid". Nothing unlocks until an admin approves. */
+  async claim(req, res) {
+    const user = await userFrom(req);
+    if (!user) return bad(res, 401, 'unauthorized');
+    const sender = String((req.body || {}).sender_name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80);
+    const note = String((req.body || {}).note || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 200);
+    if (sender.length < 2) return bad(res, 400, 'invalid_input');
+    if ((await repo().rateHit(`claim:${user.id}`, 600)) > 5) return bad(res, 429, 'too_many');
+    const pay = await repo().findPendingManualPayment(user.id);
+    if (!pay) return bad(res, 404, 'unknown_payment');
+    await repo().upsertClaim(pay.tx_ref, user.id, sender, note);
+    const link = `${appUrl(req)}/#/admin`;
+    for (const to of adminEmails()) { try { await sendClaimAdminEmail(to, `${user.username} (${user.email})`, pay.amount, pay.tx_ref, sender, link); } catch (e) { console.error('mail failed', e.message); } }
+    return res.status(200).json({ ok: true });
+  },
+
+  async status(req, res) {
+    const user = await userFrom(req);
+    if (!user) return bad(res, 401, 'unauthorized');
+    const pay = await repo().findPendingManualPayment(user.id);
+    return res.status(200).json({ paid: await repo().hasPaid(user.id), claimed: !!(pay && await repo().getClaim(pay.tx_ref)) });
+  },
+
+  // ---------- admin ----------
+  async 'admin-list'(req, res) {
+    const user = await userFrom(req);
+    if (!isAdmin(user)) return bad(res, 403, 'forbidden');
+    const rows = await repo().listClaims();
+    return res.status(200).json({ claims: rows.map((r) => ({ ref: r.tx_ref, name: r.username, email: r.email, sender: r.sender_name, note: r.note, amount: r.amount, currency: r.currency, at: r.claimed_at })) });
+  },
+
+  async approve(req, res) {
+    const user = await userFrom(req);
+    if (!isAdmin(user)) return bad(res, 403, 'forbidden');
+    const ref = (req.body || {}).tx_ref;
+    if (typeof ref !== 'string' || !MREF.test(ref)) return bad(res, 400, 'invalid_input');
+    const pay = await repo().getPayment(ref);
+    if (!pay) return bad(res, 404, 'unknown_payment');
+    const ok = pay.status === 'paid' || await repo().markPaymentPaid(ref, `manual:${ref}`);
+    if (!ok) return bad(res, 409, 'conflict');
+    console.log(`manual payment ${ref} approved by ${user.email}`);
+    const student = await repo().findUserById(pay.user_id);
+    if (student) { try { await sendApprovedEmail(student.email, student.username, `${appUrl(req)}/`); } catch (e) { console.error('mail failed', e.message); } }
+    return res.status(200).json({ ok: true });
+  },
+
+  async reject(req, res) {
+    const user = await userFrom(req);
+    if (!isAdmin(user)) return bad(res, 403, 'forbidden');
+    const ref = (req.body || {}).tx_ref;
+    if (typeof ref !== 'string' || !MREF.test(ref)) return bad(res, 400, 'invalid_input');
+    const pay = await repo().getPayment(ref);
+    if (!pay || pay.status === 'paid') return bad(res, 404, 'unknown_payment');
+    await repo().deleteClaim(ref); // the student can look again and send a new claim
+    return res.status(200).json({ ok: true });
+  },
 };
+
+const FLW_ACTIONS = new Set(['start', 'confirm', 'webhook']);
+const GET_ACTIONS = new Set(['status', 'admin-list']);
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const name = String((req.query && req.query.action) || '');
   const fn = Object.prototype.hasOwnProperty.call(actions, name) ? actions[name] : null;
-  if (!fn || !paymentsOn()) return bad(res, 404, 'not_found');
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return bad(res, 405, 'method'); }
-  if (name !== 'webhook' && !sameOriginPost(req)) return bad(res, 403, 'forbidden');
+  const live = FLW_ACTIONS.has(name) ? flwOn() : manualOn();
+  if (!fn || !live) return bad(res, 404, 'not_found');
+  const method = GET_ACTIONS.has(name) ? 'GET' : 'POST';
+  if (req.method !== method) { res.setHeader('Allow', method); return bad(res, 405, 'method'); }
+  if (method === 'POST' && name !== 'webhook' && !sameOriginPost(req)) return bad(res, 403, 'forbidden');
   try { return await fn(req, res); } catch (e) { console.error(`pay/${name} error`, e && e.message); return bad(res, 500, 'server'); }
 }

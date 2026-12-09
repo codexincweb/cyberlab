@@ -54,3 +54,12 @@ CREATE TABLE IF NOT EXISTS payments (
   paid_at    timestamptz
 );
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);
+
+-- Manual bank-transfer payments: a student says "I paid" and the admin approves it.
+CREATE TABLE IF NOT EXISTS payment_claims (
+  tx_ref      text PRIMARY KEY REFERENCES payments(tx_ref) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_name text NOT NULL,
+  note        text NOT NULL DEFAULT '',
+  claimed_at  timestamptz NOT NULL DEFAULT now()
+);

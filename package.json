@@ -1,10 +1,12 @@
 {
   "name": "cyberlab",
-  "version": "4.0.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "description": "CyberLab by Codex Inc - a cybersecurity lab simulator for students",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "bash start.sh",
     "dev": "node server/dev.mjs",

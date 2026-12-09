@@ -59,6 +59,17 @@ export function createNeonRepo(url) {
     markPaymentPaid: async (txRef, flwId) => !!(await one(sql`UPDATE payments SET status = 'paid', flw_id = ${String(flwId)}, paid_at = now() WHERE tx_ref = ${txRef} AND status = 'pending' RETURNING tx_ref`)),
     hasPaid: async (userId) => !!(await one(sql`SELECT 1 AS ok FROM payments WHERE user_id = ${userId} AND status = 'paid' LIMIT 1`)),
 
+    findPendingManualPayment: (userId) => one(sql`SELECT tx_ref, amount, currency FROM payments WHERE user_id = ${userId} AND status = 'pending' AND tx_ref LIKE 'CL-______' ORDER BY created_at DESC LIMIT 1`),
+    upsertClaim: (txRef, userId, sender, note) => sql`
+      INSERT INTO payment_claims (tx_ref, user_id, sender_name, note) VALUES (${txRef}, ${userId}, ${sender}, ${note})
+      ON CONFLICT (tx_ref) DO UPDATE SET sender_name = EXCLUDED.sender_name, note = EXCLUDED.note, claimed_at = now()`,
+    getClaim: (txRef) => one(sql`SELECT tx_ref, sender_name, note, claimed_at FROM payment_claims WHERE tx_ref = ${txRef}`),
+    listClaims: () => sql`
+      SELECT c.tx_ref, c.sender_name, c.note, c.claimed_at, u.email, u.username, p.amount, p.currency
+      FROM payment_claims c JOIN payments p ON p.tx_ref = c.tx_ref JOIN users u ON u.id = c.user_id
+      WHERE p.status = 'pending' ORDER BY c.claimed_at ASC LIMIT 100`,
+    deleteClaim: (txRef) => sql`DELETE FROM payment_claims WHERE tx_ref = ${txRef}`,
+
     getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },
     putProgress: (userId, json) => sql`
       INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())

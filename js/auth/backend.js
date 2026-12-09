@@ -99,6 +99,13 @@ export async function signOutUser() { await call('auth/logout', { method: 'POST'
 export async function startPayment() { return call('pay/start', { method: 'POST', body: {} }); }
 export async function confirmPayment(txRef, transactionId) { return call('pay/confirm', { method: 'POST', body: { tx_ref: txRef, transaction_id: String(transactionId) } }); }
 
+// ---- manual bank transfer: student says "I paid", an admin approves ----
+export const manualInfo = () => call('pay/manual', { method: 'POST', body: {} });
+export const claimPayment = (senderName, note) => call('pay/claim', { method: 'POST', body: { sender_name: senderName, note } });
+export const adminClaims = async () => (await call('pay/admin-list')).claims || [];
+export const adminApprove = (ref) => call('pay/approve', { method: 'POST', body: { tx_ref: ref } });
+export const adminReject = (ref) => call('pay/reject', { method: 'POST', body: { tx_ref: ref } });
+
 // ---- progress: one private row per student in Neon ----
 export async function loadCloud() {
   const r = await call('progress');

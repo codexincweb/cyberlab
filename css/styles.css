@@ -339,3 +339,8 @@ body.auth-mode main { padding-bottom: 24px; }
 .perks li { align-items: flex-start; color: var(--text); } .perks li svg { flex: none; margin-top: 3px; }
 .paybanner { border: 1px solid rgba(52, 245, 165, .5); background: linear-gradient(180deg, #0d1c1a, #0a1217); box-shadow: 0 0 26px rgba(52, 245, 165, .12); }
 .lab-card.locked { opacity: .72; } .lab-card.locked .chip { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ===== v6: manual transfer + admin ===== */
+.detail { padding: 8px 0; border-top: 1px solid var(--line); } .detail b { word-break: break-all; font-size: 1.05rem; }
+.steps { padding-left: 20px; margin: 0; display: grid; gap: 4px; }
+.claim { border-color: rgba(255, 181, 71, .4); }
