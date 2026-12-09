@@ -44,6 +44,7 @@ export function friendlyError(e, mode = 'signin') {
   const code = (e && e.code) || '';
   if (code === 'popup_closed') return '';
   if (code === 'network') return 'Network problem. Check your connection and try again.';
+  if (code === 'labs_incomplete') return 'Finish every challenge first, then you can unlock your certificate.';
   if (code === 'too_many') return 'Too many attempts. Wait a few minutes and try again.';
   if (code === 'weak_password') return 'That password was rejected as too weak. Pick a longer one.';
   if (code === 'google_failed') return 'Google sign-in did not complete. Please try again.';

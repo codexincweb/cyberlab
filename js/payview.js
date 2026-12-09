@@ -9,10 +9,9 @@ export function money(amount, currency) {
 }
 
 const PERKS = [
-  'All 5 hands-on labs: phishing, links, passwords, traffic and crypto',
-  'XP, ranks and badges that follow you across devices',
-  `A certificate of participation signed by ${APP.ceo} when you finish`,
-  'Progress saved to your account',
+  `Your certificate signed by ${APP.ceo}`,
+  'Download it as a PDF or image',
+  'Add it to your portfolio or share it',
 ];
 
 function copyBtn(text, label) {
@@ -27,16 +26,16 @@ const detail = (label, value) => h('div', { class: 'row between detail' }, h('di
 function manualView(wrap, cfg) {
   const body = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading payment details…'));
   wrap.append(
-    h('div', {}, h('div', { class: 'eyebrow' }, 'Unlock CyberLab'), h('h1', {}, 'Pay by bank transfer')),
+    h('div', {}, h('div', { class: 'eyebrow' }, 'Certificate'), h('h1', {}, 'Unlock your certificate')),
     body);
   const err = h('div', { class: 'auth-err', role: 'alert' });
   const showErr = (m) => { err.textContent = m || ''; err.classList.toggle('on', !!m); };
   const check = async () => {
     const ok = await withLoader(['Checking your payment…'], () => recheckPaid(), 900);
-    if (ok) { toast('Payment confirmed. Welcome aboard!', 'ok'); location.hash = '#/'; location.reload(); } else toast('Not confirmed yet. We approve payments by hand, so please give it a little time.', '');
+    if (ok) { toast('Payment confirmed. Certificate unlocked.', 'ok'); location.hash = '#/certificate'; location.reload(); } else toast('Not confirmed yet. We approve payments by hand, so please give it a little time.', '');
   };
   function paint(info) {
-    if (info.paid) { recheckPaid().then(() => { location.hash = '#/'; location.reload(); }); return; }
+    if (info.paid) { recheckPaid().then(() => { location.hash = '#/certificate'; location.reload(); }); return; }
     const sender = h('input', { class: 'input', maxlength: '80', placeholder: 'Name on the bank account you paid from', 'aria-label': 'Name on the bank account you paid from', autocomplete: 'off' });
     const note = h('input', { class: 'input', maxlength: '200', placeholder: 'Optional: time of transfer or bank used', 'aria-label': 'Optional note', autocomplete: 'off' });
     const send = h('button', { class: 'btn primary block', type: 'button' }, info.claimed ? 'Update my details' : 'I have paid');
@@ -66,7 +65,6 @@ function manualView(wrap, cfg) {
         : null,
       h('div', { class: 'card stack' }, h('b', {}, 'After you have paid'), sender, note, err, send,
         h('div', { class: 'small' }, h('button', { class: 'linkbtn', type: 'button', onClick: check }, 'Already approved? Check again'))),
-      h('p', { class: 'small dim' }, 'Unlocking is done by a person, not automatically. The certificate is a participation certificate for a self-paced simulation, not an accredited qualification.'),
       APP.support ? h('p', { class: 'small dim' }, `Payment problem? Contact ${APP.support}.`) : null);
   }
   be.manualInfo().then(paint).catch((e) => { body.replaceChildren(h('div', { class: 'auth-err on' }, be.friendlyError(e) || 'Could not load payment details.')); });
@@ -79,9 +77,8 @@ export function payView(root) {
   if (cfg && cfg.mode === 'manual' && needsPay()) { manualView(wrap, cfg); return; }
   if (!cfg || !needsPay()) {
     wrap.append(h('div', { class: 'card stack' },
-      h('h1', {}, cfg ? 'You have full access' : 'Everything is unlocked'),
-      h('p', { class: 'muted' }, cfg ? 'Your payment is confirmed. Enjoy the labs.' : 'There is nothing to pay right now.'),
-      h('a', { class: 'btn primary', href: '#/' }, 'Go to the labs')));
+      h('h1', {}, 'Certificate unlocked'),
+      h('a', { class: 'btn primary', href: '#/certificate' }, 'Open my certificate')));
     return;
   }
   const err = h('div', { class: 'auth-err', role: 'alert' });
@@ -92,24 +89,23 @@ export function payView(root) {
     payBtn.disabled = true;
     try {
       const r = await withLoader(['Creating secure payment…', 'Opening Flutterwave checkout…'], () => be.startPayment(), 1200);
-      if (r.paid) { await recheckPaid(); location.hash = '#/'; location.reload(); return; }
+      if (r.paid) { await recheckPaid(); location.hash = '#/certificate'; location.reload(); return; }
       location.assign(r.link);
     } catch (e) { payBtn.disabled = false; showErr(be.friendlyError(e) || 'Could not start the payment. Try again.'); }
   });
   const again = h('button', { class: 'linkbtn', type: 'button' }, 'Already paid? Check again');
   again.addEventListener('click', async () => {
     const ok = await withLoader(['Checking your payment…'], () => recheckPaid(), 900);
-    if (ok) { toast('Payment confirmed. Welcome aboard!', 'ok'); location.hash = '#/'; location.reload(); } else toast('No confirmed payment found yet. Bank transfers can take a few minutes.', '');
+    if (ok) { toast('Payment confirmed. Certificate unlocked.', 'ok'); location.hash = '#/certificate'; location.reload(); } else toast('No confirmed payment found yet. Bank transfers can take a few minutes.', '');
   });
   wrap.append(...[
-    h('div', {}, h('div', { class: 'eyebrow' }, 'Unlock CyberLab'), h('h1', {}, 'Get full access')),
+    h('div', {}, h('div', { class: 'eyebrow' }, 'Certificate'), h('h1', {}, 'Unlock your certificate')),
     h('div', { class: 'card stack paycard' },
       h('div', { class: 'price' }, h('b', { class: 'mono' }, money(cfg.amount, cfg.currency)), h('span', { class: 'small muted' }, 'one-time payment')),
       h('ul', { class: 'rules perks' }, PERKS.map((t) => h('li', { class: 'ok' }, icon('check', 16), t))),
-      h('p', { class: 'small muted' }, 'Learn articles and Security Tips stay free for everyone.'),
       err, payBtn,
       h('div', { class: 'small' }, again)),
-    h('p', { class: 'small dim' }, 'Payments are processed by Flutterwave (cards, bank transfer, USSD). We never see your card details, and Flutterwave emails your receipt. The certificate is a participation certificate for a self-paced simulation, not an accredited qualification.'),
+    h('p', { class: 'small dim' }, 'Payments are processed by Flutterwave (cards, bank transfer, USSD). We never see your card details, and Flutterwave emails your receipt.'),
     APP.support ? h('p', { class: 'small dim' }, `Payment problem? Contact ${APP.support}.`) : null,
   ].filter(Boolean));
 }

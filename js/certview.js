@@ -6,6 +6,8 @@ import { drawCertificate, certId, canvasBlob, CERT_W, CERT_H } from './certifica
 import { certPreview } from './certpreview.js';
 import { jpegToPdf } from './lib/pdf.js';
 import { APP } from './config.js';
+import { needsPay } from './auth/session.js';
+import { payView } from './payview.js';
 
 function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -38,6 +40,7 @@ export function certificateView(root) {
   const wrap = h('div', { class: 'stack' });
   root.append(wrap);
   if (!labsDone()) { lockedView(wrap); return; }
+  if (needsPay()) { wrap.append(certPreview()); payView(wrap); return; }
 
   const existing = store.state.cert;
   const input = h('input', { class: 'input', type: 'text', maxlength: '40', autocomplete: 'name', placeholder: 'Your full name as it should appear', 'aria-label': 'Name for the certificate', value: (existing && existing.name) || store.state.name || '' });
@@ -104,13 +107,12 @@ export function certificateView(root) {
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', type: 'button', onClick: downloadPdf }, icon('download', 18), 'Download PDF'),
       h('button', { class: 'btn', type: 'button', onClick: downloadPng }, icon('download', 18), 'Download PNG'),
-      h('button', { class: 'btn', type: 'button', onClick: share }, icon('share', 18), 'Share')),
-    h('p', { class: 'small muted' }, 'The certificate ID is a reference code made from your name, date and XP. This is a certificate of participation for a self-paced simulation, not an accredited qualification, so please describe it honestly when you share it.'));
+      h('button', { class: 'btn', type: 'button', onClick: share }, icon('share', 18), 'Share')),);
 
   wrap.append(
     h('div', {}, h('div', { class: 'eyebrow' }, 'Certificate unlocked'), h('h1', {}, 'You finished every challenge')),
     h('div', { class: 'card stack' },
-      h('p', { class: 'muted' }, 'Type your name exactly as you want it printed. Check the spelling before you share it.'),
+      h('p', { class: 'muted' }, 'Enter your name as it should appear on the certificate.'),
       input, createBtn),
     canvas, actions);
 

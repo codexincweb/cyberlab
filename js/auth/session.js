@@ -121,10 +121,10 @@ export async function startSession({ enterApp }) {
     if (payReturn) { // came back from Flutterwave's checkout
       if (payReturn.status === 'successful' || payReturn.status === 'completed') {
         try {
-          const r = await withLoader(['Confirming payment with Flutterwave…', 'Unlocking your labs…'], () => be.confirmPayment(payReturn.ref, payReturn.id), 1500);
+          const r = await withLoader(['Confirming payment with Flutterwave…', 'Unlocking your certificate…'], () => be.confirmPayment(payReturn.ref, payReturn.id), 1500);
           u.paid = !!r.paid;
           payMsg = r.paid ? ['Payment confirmed. Welcome aboard!', 'ok'] : ['Payment not confirmed yet. If you were charged, access unlocks automatically within a few minutes.', ''];
-        } catch { payMsg = ['We could not confirm the payment right now. Use "Check again" on the Unlock page.', 'bad']; }
+        } catch { payMsg = ['We could not confirm the payment right now. Use "Check again" on the certificate page.', 'bad']; }
       } else payMsg = ['Payment was not completed. You can try again any time.', ''];
     }
     if (!store.state.onboarded) {
@@ -132,7 +132,7 @@ export async function startSession({ enterApp }) {
       store.markOnboarded();
       await withLoader(['Loading labs…', 'Entering CyberLab…'], async () => {}, 900);
     }
-    if (u.paid === false && (!location.hash || location.hash === '#/')) location.hash = '#/pay';
+    if (payReturn) location.hash = '#/certificate';
     finish(u);
     if (payMsg) setTimeout(() => toast(payMsg[0], payMsg[1]), 500);
   }

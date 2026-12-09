@@ -57,7 +57,7 @@ Use this while you cannot get a payment provider verified. Students send the fee
 1. The student sees the price, your bank details and a personal reference code such as `CL-7K3Q9X`.
 2. They transfer the money and put the code in the transfer narration. They then tap **I have paid** and enter the name on the account they paid from.
 3. You get an email (through Brevo) with the claim. Open **Profile > Payment claims (admin)**, check your bank app for a matching credit, and tap **Approve** (or **Reject**).
-4. The student is emailed and the labs unlock.
+4. The student is emailed and the certificate unlocks.
 
 **Setup**
 1. Run the whole of `db/schema.sql` again in the Neon SQL Editor (it adds the `payment_claims` table; it is safe to repeat).
@@ -83,7 +83,7 @@ Rules: manual mode runs only when `FLW_SECRET_KEY` is not set. If you later get 
 
 ### Payments with Flutterwave (v5)
 
-Students pay a one-time fee (default NGN 1,000) before they can use the labs. Learn articles and Security Tips stay free. Payments switch on only when `FLW_SECRET_KEY` is set, so without it the app is free.
+The labs, Learn articles and Security Tips are free. A student pays a one-time fee (default NGN 1,000) only after finishing every challenge, when they tap the certificate. The server refuses payments until the stored progress shows all labs complete. Payments switch on only when `FLW_SECRET_KEY` (or the bank details) is set, so without it the certificate is free.
 
 **Setup**
 1. Create a Flutterwave account at https://flutterwave.com and open **Settings > API keys**. Use the **test** keys first, with the test mode switch on.
@@ -100,7 +100,7 @@ Students pay a one-time fee (default NGN 1,000) before they can use the labs. Le
 - Unpaid accounts cannot store lab progress or a certificate on the server.
 
 **Honest limits**
-- The labs are static code in the browser. A technical student could unlock the lab screens on their own device by editing the page. They still get no saved progress and no server-side record. If you need stronger protection, the next step is to move lab content behind the API.
+- The labs are static code in the browser. The certificate payment rule is enforced on the server from the progress saved to the account.
 - Refunds, disputes and receipts are handled in your Flutterwave dashboard. Decide a refund policy before launch and put a support contact in `js/config.js` (`support`) so it shows on the payment page.
 - Check Flutterwave's rules for your business type, and whether your certificate wording fits them. It is described everywhere as a participation certificate, not an accredited qualification.
 
@@ -163,7 +163,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v8` in this release, so use `cyberlab-v9` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v9` in this release, so use `cyberlab-v10` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 

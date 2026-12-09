@@ -211,7 +211,6 @@ export default {
   icon: 'key',
   total: 6,
   render(root) {
-    root.append(h('div', { class: 'stack' }, strengthCard(), hashCard(), saltCard(), quizCard(),
-      h('p', { class: 'small dim' }, icon('shield', 14), ' This lab only attacks the sample accounts above. Never test other people\'s accounts or systems without written permission.')));
+    root.append(h('div', { class: 'stack' }, strengthCard(), hashCard(), saltCard(), quizCard()));
   },
 };

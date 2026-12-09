@@ -55,7 +55,7 @@ function boot() {
     let m;
     let title = APP.name;
     if (hash === '#/admin') { adminView(root); title = `Admin · ${APP.name}`; }
-    else if (hash === '#/pay' || (needsPay() && /^#\/(lab\/|certificate)/.test(hash))) { payView(root); title = `Unlock · ${APP.name}`; }
+    else if (hash === '#/pay') { if (labsDone() && needsPay()) payView(root); else location.hash = '#/certificate'; title = `Unlock · ${APP.name}`; }
     else if ((m = hash.match(/^#\/lab\/([a-z]+)$/))) {
       labView(root, m[1], cleanup);
       const lab = LABS.find((l) => l.id === m[1]);

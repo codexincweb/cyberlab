@@ -22,12 +22,12 @@ export function certCard(withPreview = false) {
   const text = issued
     ? 'View, download or share your completion certificate.'
     : ready
-      ? 'You finished every challenge. Add your name and download it.'
+      ? (needsPay() ? 'You finished every challenge. Tap to unlock your certificate.' : 'You finished every challenge. Add your name and download it.')
       : `Finish all ${LABS.length} labs to unlock a certificate you can show. ${done} of ${LABS.length} done.`;
   return h('a', { class: `card cert-card ${ready ? 'ready' : 'locked'}`, href: '#/certificate', style: { textDecoration: 'none', color: 'inherit' } },
     h('div', { class: 'row between' },
       h('div', { class: 'ico' }, icon(ready ? 'award' : 'lockclosed', 22)),
-      h('span', { class: `chip ${ready ? 'good' : ''}` }, ready ? (issued ? 'View' : 'Claim it') : `${done}/${LABS.length} labs`)),
+      h('span', { class: `chip ${ready ? 'good' : ''}` }, ready ? (issued ? 'View' : needsPay() ? 'Unlock' : 'Claim it') : `${done}/${LABS.length} labs`)),
     withPreview ? certPreview() : null,
     h('h3', {}, title),
     h('p', { class: 'small muted', style: { margin: 0 } }, text),
@@ -86,27 +86,18 @@ export function home(root, cleanup) {
     h('span', { class: 'chip good' }, 'New tip every 5 minutes', icon('chevron', 12))));
   if (!labsDone()) wrap.append(cc);
 
-  const locked = needsPay();
-  const pay = be.config().payments;
-  if (locked && pay) {
-    wrap.append(h('a', { class: 'card paybanner', href: '#/pay', 'data-paybanner': '', style: { textDecoration: 'none', color: 'inherit', display: 'block' } },
-      h('div', { class: 'eyebrow' }, 'Unlock CyberLab'),
-      h('b', {}, `Get all 5 labs and your certificate for ${money(pay.amount, pay.currency)}`),
-      h('div', { class: 'small muted' }, 'One-time payment. Learn and Tips stay free.'),
-      h('span', { class: 'chip good' }, 'Unlock now', icon('chevron', 12))));
-  }
   const grid = h('div', { class: 'labs' });
   for (const lab of LABS) {
     const n = store.solvedCount(lab.id);
-    grid.append(h('a', { class: `card lab-card${locked ? ' locked' : ''}`, href: locked ? '#/pay' : `#/lab/${lab.id}`, 'data-lab': lab.id },
-      h('div', { class: 'row between' }, h('div', { class: 'ico' }, icon(lab.icon, 22)), locked ? h('span', { class: 'chip' }, icon('lockclosed', 12), 'Locked') : h('span', { class: `chip ${n >= lab.total ? 'good' : ''}` }, `${n}/${lab.total}`)),
+    grid.append(h('a', { class: 'card lab-card', href: `#/lab/${lab.id}`, 'data-lab': lab.id },
+      h('div', { class: 'row between' }, h('div', { class: 'ico' }, icon(lab.icon, 22)), h('span', { class: `chip ${n >= lab.total ? 'good' : ''}` }, `${n}/${lab.total}`)),
       h('h3', {}, lab.title), h('p', {}, lab.tagline), progressBar(n, lab.total)));
   }
   wrap.append(h('h2', {}, 'Labs'), grid);
 
   const inst = installCard();
   if (inst) wrap.append(inst);
-  wrap.append(h('p', { class: 'small dim', style: { textAlign: 'center' } }, `${APP.name} by ${APP.brand}. Everything here is a simulation. Never test real systems you do not own.`));
+  wrap.append(h('p', { class: 'small dim', style: { textAlign: 'center' } }, `${APP.name} by ${APP.brand}`));
   root.append(wrap);
 }
 

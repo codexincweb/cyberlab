@@ -3,6 +3,7 @@ import { timingSafeEqual, randomInt } from 'node:crypto';
 import { repo, flwInit, flwVerify } from '../_lib/deps.js';
 import { flwOn, manualOn, price, CURRENCY, bankDetails, isAdmin, adminEmails } from '../_lib/pay.js';
 import { sendClaimAdminEmail, sendApprovedEmail } from '../_lib/mail.js';
+import { LABS } from '../../js/labs/index.js';
 import { sha256, newToken, parseCookies, COOKIE, sameOriginPost, appUrl, clientIp } from '../_lib/security.js';
 
 const bad = (res, code, error) => res.status(code).json({ error });
@@ -10,6 +11,19 @@ const REF = /^CL-[A-Za-z0-9_-]{8,64}$/;
 const MREF = /^CL-[A-Z2-9]{6}$/;
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I so people can read it out
 const newManualRef = () => `CL-${Array.from({ length: 6 }, () => ALPHA[randomInt(ALPHA.length)]).join('')}`;
+
+/** A certificate can only be paid for once every challenge is solved, judged from progress stored on the server. */
+async function finishedAllLabs(user) {
+  if (isAdmin(user)) return true;
+  let data = await repo().getProgress(user.id);
+  if (typeof data === 'string') { try { data = JSON.parse(data); } catch { data = null; } }
+  const labs = (data && data.labs) || {};
+  return LABS.every((l) => {
+    const v = labs[l.id];
+    const n = Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v.solved || v).length : 0;
+    return n >= l.total;
+  });
+}
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -38,6 +52,7 @@ const actions = {
     const user = await userFrom(req);
     if (!user) return bad(res, 401, 'unauthorized');
     if (await repo().hasPaid(user.id)) return res.status(200).json({ paid: true });
+    if (!(await finishedAllLabs(user))) return bad(res, 403, 'labs_incomplete');
     if ((await repo().rateHit(`paystart:${user.id}`, 3600)) > 10) return bad(res, 429, 'too_many');
     const amount = price();
     const txRef = `CL-${user.id.replace(/-/g, '').slice(0, 8)}-${newToken().slice(0, 16)}`;
@@ -48,7 +63,7 @@ const actions = {
       currency: CURRENCY,
       redirect_url: `${appUrl(req)}/`,
       customer: { email: user.email, name: user.username },
-      customizations: { title: 'CyberLab by Codex Inc', description: 'One-time CyberLab access: all labs and your certificate' },
+      customizations: { title: 'CyberLab by Codex Inc', description: 'CyberLab certificate' },
     });
     return res.status(200).json({ link });
   },
@@ -88,6 +103,7 @@ const actions = {
     const user = await userFrom(req);
     if (!user) return bad(res, 401, 'unauthorized');
     if (await repo().hasPaid(user.id)) return res.status(200).json({ paid: true });
+    if (!(await finishedAllLabs(user))) return bad(res, 403, 'labs_incomplete');
     if ((await repo().rateHit(`manualref:${user.id}`, 3600)) > 20) return bad(res, 429, 'too_many');
     let pay = await repo().findPendingManualPayment(user.id);
     for (let i = 0; !pay && i < 5; i++) {
@@ -107,6 +123,7 @@ const actions = {
     const note = String((req.body || {}).note || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 200);
     if (sender.length < 2) return bad(res, 400, 'invalid_input');
     if ((await repo().rateHit(`claim:${user.id}`, 600)) > 5) return bad(res, 429, 'too_many');
+    if (!(await finishedAllLabs(user))) return bad(res, 403, 'labs_incomplete');
     const pay = await repo().findPendingManualPayment(user.id);
     if (!pay) return bad(res, 404, 'unknown_payment');
     await repo().upsertClaim(pay.tx_ref, user.id, sender, note);

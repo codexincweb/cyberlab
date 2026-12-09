@@ -485,12 +485,6 @@ export function drawCertificate(canvas, opts) {
   ctx.fillStyle = GOLD;
   ctx.font = `700 21px ${MONO}`;
   spaced(ctx, APP.ceoTitle.toUpperCase(), sx, 1282, 6);
-
-  // honest fine print
-  ctx.fillStyle = 'rgba(20,48,92,0.65)';
-  ctx.font = `italic 21px ${SERIF}`;
-  ctx.textAlign = 'center';
-  ctx.fillText('Awarded for completing a self-paced training simulation. A certificate of participation, not an accredited qualification.', cx, 1313);
 }
 
 export function canvasBlob(canvas, type = 'image/png', quality = 0.92) {
