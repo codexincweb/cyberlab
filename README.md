@@ -119,7 +119,7 @@ From Git Bash in the project folder: `bash push.sh "what changed"`. It runs the 
 - "Keep me signed in" is off by default (12-hour session) so shared university computers are safe. Ticked, it lasts 30 days.
 - Never commit `.env`. It is in `.gitignore`. If a secret leaks, rotate it in Neon, Google or Brevo.
 
-## The five labs
+## The eight labs
 
 | Lab | What students do | XP |
 |---|---|---|
@@ -131,13 +131,17 @@ From Git Bash in the project folder: `bash push.sh "what changed"`. It runs the 
 
 Plus levels and ranks, 12 badges, a daily streak, and a downloadable completion certificate (see below).
 
+- **SQL Injection Lab**: a fake login and a fake shop search that run on a tiny in-page SQL engine (`js/lib/minisql.js`). Six challenges: admin bypass, always-true condition, hidden products, UNION to read users, UNION to read a secrets table, and switching to a parameterised query. 170 XP.
+- **Web Recon**: a made-up website with a practice browser (page, source, headers) and a directory scanner. Five flags: robots.txt, page source, forgotten backup, headers, IDOR. 130 XP.
+- **Profile Cracker**: five fictional people with public profiles. Students build a wordlist from the details (`js/lib/profiler.js`) and test it against a SHA-256 hash. 200 XP.
+
 ## What's new in v2
 
 - **Security Tips** (was #CyberAwareWednesday): a new tip every **5 minutes**, chosen from the clock so everyone sees the same tip at the same time. 21 tips for everyday users and 18 for developers, with All / Everyday / Developers filters, a live countdown, and a one-tap shareable image. The home screen card updates by itself too.
 - **Learn tab**: two illustrated articles, each ending in a 3-question quiz worth XP.
   - *The story of John the Ripper*: how it began in 1996, the timeline, how its cracking modes work, and why defenders use it. Facts are sourced (links at the end of the article); where the sources are silent, such as the origin of the name, the article says so.
   - *ASCII and how passwords get cracked*: an ASCII chart, a live character-to-number explorer, a character-set calculator, and a brute-force counter demo that really cracks a made-up 3-4 letter password with SHA-256 on the device.
-- **Completion certificate**: unlocks when every challenge in all 5 labs is solved (521 XP in total from the labs, and the Learn quizzes add 30 more). The student enters their name and gets a designed A4 landscape certificate with a guilloche border, gold seal, signature and the **CODEX HACKLAB** wordmark under "Chief Executive Officer". Download as **PDF** or **PNG**, or share. It is drawn entirely in code, so it works offline.
+- **Completion certificate**: unlocks when every challenge in all 8 labs is solved (1,021 XP in total from the labs, and the Learn quizzes add 45 more). The student enters their name and gets a designed A4 landscape certificate with a guilloche border, gold seal, signature and the **Dan Lanir** name under "Chief Executive Officer". Download as **PDF** or **PNG**, or share. It is drawn entirely in code, so it works offline.
 
 ### Changing the certificate
 - Signatory name and title: `ceo` and `ceoTitle` in `js/config.js`.
@@ -163,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v9` in this release, so use `cyberlab-v10` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v11` in this release, so use `cyberlab-v12` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 

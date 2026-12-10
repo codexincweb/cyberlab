@@ -3,6 +3,7 @@ import { store, levelInfo, ymd } from './store.js';
 import { LABS } from './labs/index.js';
 import { labsDone } from './game.js';
 import { certId, previewURL } from './certificate.js';
+import { BADGES } from './badges.js';
 
 /**
  * A thumbnail of the certificate.
@@ -15,12 +16,13 @@ export function certPreview() {
   const locked = !labsDone();
   const cert = store.state.cert;
   const labs = LABS.map((l) => l.title);
+  const badge = (BADGES.find((b) => b.id === 'all') || {}).name;
   let opts;
   if (cert && !locked) {
-    opts = { name: cert.name, date: cert.date, xp: cert.xp, rank: levelInfo(cert.xp).rank, labs, id: certId(cert.name, cert.date, cert.xp) };
+    opts = { name: cert.name, date: cert.date, xp: cert.xp, rank: levelInfo(cert.xp).rank, labs, badge, id: certId(cert.name, cert.date, cert.xp) };
   } else {
     const name = locked ? 'Your Name Here' : (store.state.name || 'Your Name Here');
-    opts = { name, date: ymd(new Date()), xp: store.state.xp, rank: levelInfo(store.state.xp).rank, labs, id: 'CL-XXXX-XXXX-XXXX' };
+    opts = { name, date: ymd(new Date()), xp: store.state.xp, rank: levelInfo(store.state.xp).rank, labs, badge, id: 'CL-XXXX-XXXX-XXXX' };
   }
   const img = h('img', { class: 'cert-thumb-img', alt: locked ? 'Locked sample certificate' : 'Certificate preview', width: 720, height: 509 });
   const box = h('div', { class: `cert-thumb${locked ? ' locked' : ''}` },

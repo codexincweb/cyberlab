@@ -85,7 +85,7 @@ function touchStreak() {
 
 const RANKS = ['Rookie', 'Observer', 'Analyst', 'Defender', 'Hunter', 'Architect'];
 // XP needed to reach each level. The last level is reached by finishing (almost) everything.
-export const THRESHOLDS = [0, 40, 120, 240, 380, 500];
+export const THRESHOLDS = [0, 80, 250, 480, 750, 1000];
 export function levelInfo(xp) {
   let level = 1;
   THRESHOLDS.forEach((t, i) => { if (xp >= t) level = i + 1; });

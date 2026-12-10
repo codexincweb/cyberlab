@@ -7,6 +7,6 @@ export const APP = {
   tagline: 'Hands-on cybersecurity, built for students.',
   // Printed under the signature on the completion certificate.
   support: '', // optional: an email or WhatsApp line shown on the payment page, e.g. 'support@yourdomain.com'
-  ceo: 'CODEX HACKLAB',
+  ceo: 'Dan Lanir',
   ceoTitle: 'Chief Executive Officer',
 };

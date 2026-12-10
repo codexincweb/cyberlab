@@ -124,4 +124,55 @@ export const ARTICLES = [
       { title: 'John the Ripper password cracker (Openwall)', url: 'https://www.openwall.com/john/' },
     ],
   },
+
+  {
+    id: 'sqli',
+    title: 'SQL injection: how one quote breaks a login',
+    blurb: 'Why mixing user input into a database query is dangerous, and the simple fix that stops it.',
+    icon: 'code',
+    minutes: 6,
+    blocks: [
+      { t: 'p', x: 'Most websites keep their data in a database and talk to it with SQL, a language for asking questions such as "find the user with this name". SQL injection happens when a website pastes what a visitor types straight into that question. The visitor can then change the question itself.' },
+
+      { t: 'h', x: 'A login, step by step' },
+      { t: 'p', x: 'Imagine a login form that builds its query like this, using whatever was typed into the two boxes:' },
+      { t: 'code', x: "SELECT * FROM users\nWHERE username = 'amina' AND password = 'secret'" },
+      { t: 'p', x: 'Now a visitor types admin\'-- as the username and anything as the password. The finished query becomes:' },
+      { t: 'code', x: "SELECT * FROM users\nWHERE username = 'admin'--' AND password = 'x'" },
+      { t: 'p', x: 'The quote closed the username early, and the two dashes turned the rest of the line, including the password check, into a comment. The database now only checks for a user called admin. The website never asked for the password at all.' },
+
+      { t: 'h', x: 'What attackers can do with it' },
+      { t: 'ul', items: [
+        'Log in without a password, often as the first account in the table (frequently an administrator).',
+        'Read data that was never meant to be shown, such as hidden records or other tables, using UNION SELECT.',
+        'Change or delete data on databases that allow it.',
+        'Learn how the database is built from error messages that show too much.',
+      ] },
+      { t: 'note', x: 'SQL injection is a well-known problem, and injection flaws have long been listed in the OWASP Top 10 list of web application risks. It is old, but it still appears in real applications.' },
+
+      { t: 'h', x: 'The fix: parameterised queries' },
+      { t: 'p', x: 'The reliable defence is to keep the query and the data apart. With a parameterised (also called prepared) query, the SQL is written first with placeholders, and the values are sent to the database separately:' },
+      { t: 'code', x: "SELECT * FROM users\nWHERE username = ? AND password = ?" },
+      { t: 'p', x: 'Now a quote typed by a visitor is just a character inside a value. It cannot close anything or start a new command. You can try this in the SQL Injection Lab by switching the login form to a parameterised query.' },
+
+      { t: 'h', x: 'Other layers that help' },
+      { t: 'ul', items: [
+        'Give the website\'s database account only the permissions it needs, so a bug cannot reach every table.',
+        'Store passwords as salted hashes, never as plain text, so a leaked table is not a list of passwords.',
+        'Show visitors a plain error message and keep the technical details in private logs.',
+        'Validate input (for example, an ID must be a number), but treat this as an extra layer, not the main defence.',
+      ] },
+      { t: 'note', x: 'Only practise attacks on systems you built or have written permission to test. The labs in this app use made-up data for exactly that reason.' },
+    ],
+    quiz: [
+      { id: 's1', q: 'What makes a login vulnerable to SQL injection?', options: ['User input is pasted straight into the SQL query', 'The password is too short', 'The site does not use HTTPS', 'The username is case sensitive'], answer: 0, explain: 'When input and SQL code are mixed in one string, the visitor can change the meaning of the query. HTTPS and password length do not fix that.' },
+      { id: 's2', q: 'What does -- do in an injected username such as admin\'-- ?', options: ['Starts a comment, so the rest of the query is ignored', 'Deletes the admin account', 'Encrypts the password', 'Adds two to the username'], answer: 0, explain: 'In SQL, -- begins a comment. Everything after it, including the password check, is thrown away.' },
+      { id: 's3', q: 'Which is the main defence against SQL injection?', options: ['Parameterised (prepared) queries', 'Hiding the login page', 'Using a longer password for the database', 'Blocking the word SELECT'], answer: 0, explain: 'Parameterised queries send data separately from the SQL, so input can never become code. Blocking words is easy to bypass.' },
+    ],
+    sources: [
+      { title: 'SQL Injection (OWASP)', url: 'https://owasp.org/www-community/attacks/SQL_Injection' },
+      { title: 'SQL Injection Prevention Cheat Sheet (OWASP)', url: 'https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html' },
+      { title: 'SQL injection (Wikipedia)', url: 'https://en.wikipedia.org/wiki/SQL_injection' },
+    ],
+  },
 ];

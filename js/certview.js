@@ -6,6 +6,7 @@ import { drawCertificate, certId, canvasBlob, CERT_W, CERT_H } from './certifica
 import { certPreview } from './certpreview.js';
 import { jpegToPdf } from './lib/pdf.js';
 import { APP } from './config.js';
+import { BADGES } from './badges.js';
 import { needsPay } from './auth/session.js';
 import { payView } from './payview.js';
 
@@ -60,6 +61,7 @@ export function certificateView(root) {
       xp: cert.xp,
       rank: lv.rank,
       labs: LABS.map((l) => l.title),
+      badge: (BADGES.find((b) => b.id === 'all') || {}).name,
       id: certId(cert.name, cert.date, cert.xp),
     });
     canvas.setAttribute('aria-label', `Certificate of achievement awarded to ${cert.name}`);

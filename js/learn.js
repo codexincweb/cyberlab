@@ -142,6 +142,7 @@ function renderBlock(b) {
     case 'h': return h('h2', {}, b.x);
     case 'p': return h('p', {}, b.x);
     case 'ul': return h('ul', { class: 'bul' }, b.items.map((x) => h('li', {}, x)));
+    case 'code': return h('pre', { class: 'cipher sqlq' }, b.x);
     case 'note': return h('div', { class: 'callout' }, h('strong', {}, 'Note. '), b.x);
     case 'timeline':
       return h('div', { class: 'timeline' }, b.items.map(([y, x]) => h('div', { class: 'tl-item' }, h('div', { class: 'tl-year' }, y), h('div', { class: 'tl-text' }, x))));

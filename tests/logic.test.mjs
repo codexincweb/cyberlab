@@ -158,12 +158,12 @@ eq(sOk.cert && sOk.cert.name, 'Amina Yusuf', 'cert kept'); eq(sOk.cert.xp, 521, 
 eq(sanitize({ cert: { name: 'A', date: '2026-12-06', xp: 1 } }).cert, null, 'one-letter name rejected');
 eq(sanitize({ cert: { name: 'Amina Yusuf', date: 'nope', xp: 1 } }).cert, null, 'bad date rejected');
 eq(sanitize({ cert: 'hack' }).cert, null, 'non-object cert rejected'); eq(sanitize(null).cert, null, 'blank state has no cert');
-eq(levelInfo(521).rank, 'Architect', 'full XP reaches top rank'); ok(levelInfo(521).maxed, 'max level flagged');
-const labXp = 100 + 96 + 85 + 100 + 140; eq(labXp, 521, 'documented lab XP total');
+eq(levelInfo(1021).rank, 'Architect', 'full XP reaches top rank'); ok(levelInfo(1021).maxed, 'max level flagged');
+const labXp = 100 + 96 + 85 + 100 + 140 + 170 + 130 + 200; eq(labXp, 1021, 'documented lab XP total');
 
 // ---- v2: learn articles ----
-eq(ARTICLES.length, 2, 'two articles');
-const ids = ARTICLES.flatMap((a) => a.quiz.map((q) => q.id)); eq(new Set(ids).size, 6, 'six unique quiz ids');
+eq(ARTICLES.length, 3, 'three articles');
+const ids = ARTICLES.flatMap((a) => a.quiz.map((q) => q.id)); eq(new Set(ids).size, 9, 'nine unique quiz ids');
 for (const a of ARTICLES) {
   for (const q of a.quiz) ok(q.answer >= 0 && q.answer < q.options.length && q.explain.length > 20, 'quiz ' + q.id);
   ok(a.sources.every((x) => x.url.startsWith('https://')), a.id + ' sources are https');
@@ -172,7 +172,7 @@ for (const a of ARTICLES) {
 const john = ARTICLES.find((a) => a.id === 'john'); const jt = JSON.stringify(john.blocks);
 ok(jt.includes('1996') && jt.includes('Alexander Peslyak') && jt.includes('Openwall') && jt.includes('Wordlist'), 'john article has the sourced core facts');
 ok(john.blocks.find((b) => b.t === 'timeline').items.map((i) => i[0]).slice(0, 6).join() === '1988,1991,1996,1999,2006,2019', 'timeline is in order');
-eq(new Set(BADGES.map((b) => b.id)).size, BADGES.length, 'unique badge ids'); eq(BADGES.length, 12, 'twelve badges');
+eq(new Set(BADGES.map((b) => b.id)).size, BADGES.length, 'unique badge ids'); eq(BADGES.length, 17, 'seventeen badges');
 
 // ---- v3: accounts ----
 ok(!passwordCheck('password123').ok && !passwordCheck('Password123!').ok && !passwordCheck('Short1!').ok, 'weak passwords rejected');

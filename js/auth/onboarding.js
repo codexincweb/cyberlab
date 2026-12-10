@@ -7,9 +7,9 @@ const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: r
 export const messages = (name) => [
   { title: `Welcome, ${name}.`, text: 'Identity confirmed. Human verified. You are inside CyberLab. Most people only read about cybersecurity. You are about to practise it.' },
   { title: 'Why the black hat?', text: 'I think like an attacker so you can learn to stop one. Every challenge in these labs is built for educational purposes.' },
-  { title: 'Your five missions', text: 'Phishing Inbox, Link Inspector, Password Lab, Traffic Analysis and Crypto Puzzles. Solve challenges to earn XP and climb from Rookie to Architect.' },
-  { title: 'Read the stories', text: 'The Learn tab tells the history of John the Ripper and how ASCII is used to crack passwords. The Tips tab drops a fresh security tip every five minutes, for everyone and for developers.' },
-  { title: 'Earn your certificate', text: `Finish all five labs and you can claim a certificate signed by ${APP.ceo}. Your progress is saved to your account, so you can pick up on any device.` },
+  { title: 'Your eight missions', text: 'Phishing, links, passwords, traffic, crypto, plus SQL Injection, Web Recon and Profile Cracker. Solve challenges to earn XP and climb from Rookie to Architect.' },
+  { title: 'Read the stories', text: 'The Learn tab covers John the Ripper, ASCII and SQL injection. The Tips tab drops a fresh security tip every five minutes, for everyone and for developers.' },
+  { title: 'Earn your certificate', text: `Finish every lab and you can claim a certificate signed by ${APP.ceo}. Your progress is saved to your account, so you can pick up on any device.` },
 ];
 
 /** Shows the welcome sequence. Resolves when the student taps "Enter the lab" or skips. */

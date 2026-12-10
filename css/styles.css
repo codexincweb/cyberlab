@@ -347,3 +347,6 @@ body.auth-mode main { padding-bottom: 24px; }
 
 .sitefoot{max-width:760px;margin:0 auto;padding:6px 16px calc(96px + env(safe-area-inset-bottom));text-align:center;font-size:.72rem;color:var(--dim,#6b7a8c)}
 body.auth-mode .sitefoot{padding-bottom:20px}
+.sqlq{white-space:pre-wrap;word-break:break-word}
+.sqlin{background:rgba(255,80,80,.25);color:inherit;border-radius:3px;padding:0 2px}
+.detail b,.detail span{overflow-wrap:anywhere;min-width:0}

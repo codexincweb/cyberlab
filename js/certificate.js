@@ -409,50 +409,46 @@ export function drawCertificate(canvas, opts) {
   ctx.fillStyle = INK;
   ctx.font = `400 37px ${SERIF}`;
   ctx.textAlign = 'center';
-  const lines = [
-    `has successfully completed all ${opts.labs.length} ${APP.name} security challenges,`,
-    'demonstrating practical skill in spotting phishing, reading links, password',
-    'security, network traffic analysis and cryptography.',
-  ];
-  lines.forEach((l, i) => ctx.fillText(l, cx, 808 + i * 48));
-
-  // lab pills
-  let fs = 28;
-  let widths;
-  const gap = 20;
-  const padX = 24;
-  const iconW = 38;
-  for (;;) {
-    ctx.font = `600 ${fs}px ${SANS}`;
-    widths = opts.labs.map((l) => ctx.measureText(l).width + padX * 2 + iconW);
-    const total = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
-    if (total <= 1760 || fs <= 18) break;
-    fs -= 1;
+  const text = `has successfully completed all ${opts.labs.length} ${APP.name} security challenges, demonstrating practical skill in phishing analysis, password security, network traffic analysis, cryptography, SQL injection defence, web reconnaissance and password profiling.`;
+  const words = text.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(t).width > 1500 && cur) { lines.push(cur); cur = w; } else cur = t;
   }
-  const totalW = widths.reduce((a, b) => a + b, 0) + gap * (widths.length - 1);
-  let px = cx - totalW / 2;
-  const py = 982;
-  opts.labs.forEach((l, i) => {
-    rrect(ctx, px, py - 31, widths[i], 62, 31);
-    ctx.fillStyle = 'rgba(11,155,102,0.10)';
-    ctx.fill();
-    ctx.strokeStyle = GREEN;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(px + 22, py + 1);
-    ctx.lineTo(px + 31, py + 10);
-    ctx.lineTo(px + 46, py - 8);
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.fillStyle = INK;
-    ctx.font = `600 ${fs}px ${SANS}`;
-    ctx.textAlign = 'left';
-    ctx.fillText(l, px + padX + iconW - 6, py + fs / 3);
-    px += widths[i] + gap;
-  });
+  if (cur) lines.push(cur);
+  lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, cx, 810 + i * 45));
+
+  // one badge: the final badge earned
+  const badge = String(opts.badge || 'Full-Stack Defender').toUpperCase();
+  ctx.font = `800 30px ${SANS}`;
+  const iconW = 44;
+  let bw = 0;
+  for (const c of Array.from(badge)) bw += ctx.measureText(c).width + 3;
+  const pw = bw + iconW + 80;
+  const px = cx - pw / 2;
+  const py = 985;
+  rrect(ctx, px, py - 34, pw, 68, 34);
+  ctx.fillStyle = 'rgba(11,155,102,0.10)';
+  ctx.fill();
+  ctx.strokeStyle = GREEN;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(px + 28, py + 1);
+  ctx.lineTo(px + 38, py + 11);
+  ctx.lineTo(px + 54, py - 9);
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'left';
+  ctx.font = `800 30px ${SANS}`;
+  let tx = px + 28 + iconW + 10;
+  for (const c of Array.from(badge)) { ctx.fillText(c, tx, py + 10); tx += ctx.measureText(c).width + 3; }
+  ctx.textAlign = 'center';
 
   // left block: date, XP, id
   const lx = 520;
@@ -481,7 +477,12 @@ export function drawCertificate(canvas, opts) {
   ctx.moveTo(sx - 270, 1160);
   ctx.lineTo(sx + 270, 1160);
   ctx.stroke();
-  wordmark(ctx, sx, 1212);
+  ctx.fillStyle = NAVY;
+  ctx.font = `700 46px ${SERIF}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(APP.ceo, sx, 1212);
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = GOLD;
   ctx.font = `700 21px ${MONO}`;
   spaced(ctx, APP.ceoTitle.toUpperCase(), sx, 1282, 6);
