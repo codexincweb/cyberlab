@@ -2,39 +2,34 @@ import { h, icon } from '../ui.js';
 import { store } from '../store.js';
 import { sha256 } from '../lib/sha256.js';
 import { parseInput, crack, countCandidates, MAX_CANDIDATES, matchMask } from '../lib/profiler.js';
-import { award } from '../game.js';
+import { award, spendXp } from '../game.js';
 import { withLoader } from '../auth/loader.js';
 
 // Everyone here is made up. The passwords are built from details in their public profiles.
 export const PEOPLE = [
-  { id: 'p1', name: 'Amaka Obi', handle: '@amaka.obi', level: 'Easy', tone: 'good', xp: 30, password: 'Bruno2005',
-    hints: ['Look at her dog and her birthday.', 'Try the dog\'s name with a capital letter, then the year she was born.'],
+  { id: 'p1', name: 'Amaka Obi', handle: '@amaka.obi', level: 'Easy', tone: 'good', xp: 30, password: 'Bru2005',
     bio: '300L student at FUT Minna. Dog mum. Coffee first.',
     facts: [['Born', '14 March 2005'], ['City', 'Minna'], ['Studies', 'Computer Science']],
     posts: ['Happy birthday to me! 20 years today 🎂', 'Bruno learned a new trick today. Best dog ever 🐶', 'Exam week. Pray for me.'],
     lesson: 'A pet name plus a birth year is one of the most common passwords in the world, and both are on her public profile.' },
-  { id: 'p2', name: 'Tunde Bakare', handle: '@tundeb_', level: 'Medium', tone: 'cyan', xp: 35, password: 'Arsenal7!',
-    hints: ['Think about his team and his favourite player\'s shirt number.', 'Team name with a capital letter, the number, then a symbol at the end.'],
+  { id: 'p2', name: 'Tunde Bakare', handle: '@tundeb_', level: 'Medium', tone: 'cyan', xp: 35, password: 'ars7sak01',
     bio: 'Football addict. Gunner for life. Gamer. DMs open.',
     facts: [['Born', '1 December 2001'], ['City', 'Ilorin'], ['Favourite player', 'Bukayo Saka, number 7']],
     posts: ['Saka again!!! Number 7 is a different class 🔴', 'My Arsenal jersey just arrived, size L', 'Who is watching the derby tonight?'],
     lesson: 'Fans give away a team and a shirt number all the time. Add a symbol and an attacker still tries it in minutes.' },
-  { id: 'p3', name: 'Zainab Musa', handle: '@zee.musa', level: 'Medium', tone: 'cyan', xp: 40, password: 'Ibrahim@1206',
-    hints: ['Her husband\'s name and the anniversary date.', 'Write the date as day then month with no slash (12 June is 1206). Try a symbol between the two.'],
+  { id: 'p3', name: 'Zainab Musa', handle: '@zee.musa', level: 'Medium', tone: 'cyan', xp: 40, password: 'Ibr@1206abu',
     bio: 'Wife, nurse and plant lover 🌿',
     facts: [['Anniversary', '12 June (wedding in 2020)'], ['City', 'Abuja'], ['Works', 'Nurse, general hospital']],
     posts: ['Happy anniversary to my husband Ibrahim! 12/06 forever ❤️', 'Night shift again. Send tea.', 'My monstera finally grew a new leaf'],
     lesson: 'A partner\'s name and a special date written as day-and-month (1206) are easy to turn into a guess.' },
-  { id: 'p4', name: 'Chinedu Eze', handle: '@chinedu_eze', level: 'Hard', tone: 'warn', xp: 45, password: 'Kelechi_4471',
-    hints: ['His daughter and his business line.', 'Use only the last four digits of the phone number, with a separator after the name.'],
+  { id: 'p4', name: 'Chinedu Eze', handle: '@chinedu_eze', level: 'Hard', tone: 'warn', xp: 45, password: 'Kel_4471_Lag',
     bio: 'Founder, Eze Tech. Dad of one. Building in Lagos.',
     facts: [['Daughter', 'Kelechi, born 2018'], ['City', 'Lagos'], ['Business phone', '0803 555 4471']],
     posts: ['Proud dad of Kelechi 💛', 'Customer support line is 0803 555 4471, call us!', 'We are hiring developers. DM me.'],
     lesson: 'Business details such as a phone number are public on purpose, and attackers use them too. Last four digits plus a child\'s name is a classic mistake.' },
-  { id: 'p5', name: 'Dr. Halima Sani', handle: '@dr.halimasani', level: 'Boss', tone: 'bad', xp: 50, password: 'Maryam!Kano1980',
-    hints: ['Two personal words and a year, joined by a symbol.', 'Her late mother\'s name, then her hometown, then her birth year. Try a ! between the words.'],
+  { id: 'p5', name: 'Dr. Halima Sani', handle: '@dr.halimasani', level: 'Boss', tone: 'bad', xp: 50, password: 'Mar!Kan1980PH',
     bio: 'Professor of public health. Born and raised in Kano. Mother of three.',
-    facts: [['Born', '1980, Kano'], ['Mother', 'Maryam Sani (late)'], ['Hometown', 'Kano']],
+    facts: [['Born', '1980, Kano'], ['Mother', 'Maryam Sani (late)'], ['Hometown', 'Kano'], ['Field', 'Public health (PH)']],
     posts: ['Remembering my mother Maryam today. She taught me everything 🤍', 'Back in Kano for the holidays. Nothing beats home.', 'Keynote at the health summit next week!'],
     lesson: 'Even a longer password falls when it is two personal words and a year. A random passphrase that has nothing to do with your life is far safer.' },
 ];
@@ -60,8 +55,7 @@ export default {
   render(root) {
     const list = h('div', { class: 'stack' });
     const started = new Set();
-    const hintsUsed = {};
-
+    
     function header(p, i, chip) {
       return h('div', { class: 'row between' },
         h('div', { class: 'row' }, h('span', { class: 'chip' }, `#${i + 1}`), h('b', {}, p.name)),
@@ -72,12 +66,10 @@ export default {
       const mask = loadMask(p.id, p.password.length);
       const grid = h('div', { class: 'mask', 'aria-label': 'Password pattern' });
       const fb = h('div', { class: 'feedback', hidden: true });
-      const hintBox = h('div', { class: 'stack' });
       const paint = () => grid.replaceChildren(...Array.from(p.password).map((c, k) => h('b', { class: mask[k] ? 'on' : '' }, mask[k] ? c : '*')));
       paint();
       function crackedNow(msg) {
-        const reward = Math.max(5, p.xp - 5 * (hintsUsed[p.id] || 0));
-        const got = award('profiling', p.id, reward);
+        const got = award('profiling', p.id, p.xp);
         started.delete(p.id);
         try { sessionStorage.removeItem('cyberlab.ppa.' + p.id); } catch { /* optional */ }
         repaint(p.id, got ? `${msg} +${got} XP` : msg);
@@ -104,7 +96,7 @@ export default {
       guess.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryGuess(); });
 
       // wordlist attack
-      const kw = h('textarea', { class: 'input', rows: '2', spellcheck: 'false', autocapitalize: 'none', placeholder: 'Words and numbers from the profile, separated by spaces', 'aria-label': `Keywords for ${p.name}` });
+      const kw = h('textarea', { class: 'input', rows: '2', spellcheck: 'false', autocapitalize: 'none', placeholder: 'Short pieces from the profile (3 letters of a name, a year...), separated by spaces. Up to 7.', 'aria-label': `Keywords for ${p.name}` });
       const info = h('div', { class: 'small muted' });
       const out = h('pre', { class: 'cipher', hidden: true });
       const run = h('button', { class: 'btn primary', type: 'button' }, icon('radar', 16), 'Build wordlist and attack');
@@ -123,13 +115,18 @@ export default {
         else { [...words, ...nums].forEach((w) => reveal(w)); out.textContent = `Not found after ${r.tried.toLocaleString()} guesses.`; }
       });
 
-      const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'Need a hint? (−5 XP each)');
+      const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'Reveal 3 characters (−5 XP)');
+      const syncHint = () => { hintBtn.hidden = mask.filter((x) => !x).length <= 2; };
       hintBtn.addEventListener('click', () => {
-        const n = hintsUsed[p.id] || 0;
-        if (n >= p.hints.length) return;
-        hintBox.append(h('div', { class: 'hint' }, p.hints[n])); hintsUsed[p.id] = n + 1;
-        if (n + 1 >= p.hints.length) hintBtn.hidden = true;
+        const hidden = mask.map((v, k) => (v ? -1 : k)).filter((k) => k >= 0);
+        const n = Math.min(3, hidden.length - 2);
+        if (n <= 0) { syncHint(); return; }
+        spendXp(5);
+        for (let c = 0; c < n; c++) { const j = Math.floor(Math.random() * hidden.length); mask[hidden[j]] = true; hidden.splice(j, 1); }
+        saveMask(p.id, mask); paint(); syncHint();
+        fb.hidden = false; fb.className = 'feedback good'; fb.textContent = `${n} characters revealed. ${mask.filter(Boolean).length} of ${mask.length} showing.`;
       });
+      syncHint();
 
       return h('div', { class: 'stack' },
         profileCard(p),
@@ -141,7 +138,7 @@ export default {
           fb,
           h('details', {}, h('summary', { class: 'small' }, 'Wordlist attack'),
             h('div', { class: 'stack', style: { marginTop: '8px' } }, h('div', { class: 'small muted' }, 'Stored hash (SHA-256):'), h('pre', { class: 'cipher mono' }, hashOf(p)), kw, info, run, out)),
-          h('div', { class: 'row' }, hintBtn), hintBox));
+          h('div', { class: 'row' }, hintBtn)));
     }
 
     function paint(justSolved, msg) {

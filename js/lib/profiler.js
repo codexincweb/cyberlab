@@ -7,31 +7,56 @@ const leet = (s) => s.replace(/a/gi, '@').replace(/e/gi, '3').replace(/i/gi, '1'
 const SEPS = ['', '@', '_', '#', '!', '.', '-'];
 const PAIR_SEPS = ['', '_', '@', '.', '-', '!', '#'];
 const TAILS = ['', '!', '123'];
-export const MAX_CANDIDATES = 120000;
+export const MAX_CANDIDATES = 150000;
+export const MAX_TOKENS = 7;
+const SYMS = ['@', '_', '!', '.', '-', '#'];
 
 export function parseInput(text) {
-  const parts = String(text || '').split(/[\s,;]+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).slice(0, 14);
+  const parts = String(text || '').split(/[\s,;]+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean).slice(0, MAX_TOKENS);
   const words = []; const nums = [];
   for (const x of parts) (/^\d+$/.test(x) ? nums : words).push(x.slice(0, 20));
   return { words: [...new Set(words.map((w) => w.toLowerCase()))], nums: [...new Set(nums)].slice(0, 8) };
 }
 
+// Ways to write a word: all lower case, first word capitalised, every word capitalised,
+// or every word capitalised with short ones (initials such as "ph") in capitals.
+const CAP_MODES = [
+  (w, i) => w.toLowerCase(),
+  (w, i) => (i === 0 ? cap(w) : w.toLowerCase()),
+  (w) => cap(w),
+  (w) => (w.length <= 2 ? w.toUpperCase() : cap(w)),
+];
+
 export function* candidates(words, nums) {
   const vars = (w) => [...new Set([w.toLowerCase(), cap(w), w.toUpperCase(), leet(w), cap(leet(w))])];
-  const lite = (w) => [...new Set([w.toLowerCase(), cap(w)])];
   let n = 0;
-  const out = function* (s) { for (const t of TAILS) { if (n >= MAX_CANDIDATES) return; n++; yield s + t; } };
-  for (const w of words) {
-    for (const v of vars(w)) {
-      yield* out(v);
-      for (const num of nums) for (const sep of SEPS) { yield* out(v + sep + num); yield* out(num + sep + v); }
-    }
+  // one word on its own, with an ending
+  for (const w of words) for (const v of vars(w)) for (const t of TAILS) { if (n++ >= MAX_CANDIDATES) return; yield v + t; }
+  // two to four pieces (words and numbers) in any order, joined with nothing, one symbol, or the same symbol everywhere
+  const toks = [...words.map((t) => ({ t, w: true })), ...nums.map((t) => ({ t, w: false }))];
+  const used = new Array(toks.length).fill(false);
+  function* perms(len, cur) {
+    if (cur.length === len) { yield cur.slice(); return; }
+    for (let i = 0; i < toks.length; i++) { if (used[i]) continue; used[i] = true; cur.push(toks[i]); yield* perms(len, cur); cur.pop(); used[i] = false; }
   }
-  for (const a of words) for (const b of words) {
-    if (a === b) continue;
-    for (const va of lite(a)) for (const vb of lite(b)) for (const sep of PAIR_SEPS) {
-      yield* out(va + sep + vb);
-      for (const num of nums) for (const s2 of ['', ...PAIR_SEPS.slice(1)]) { yield* out(va + sep + vb + s2 + num); }
+  for (let len = 2; len <= Math.min(4, toks.length); len++) {
+    for (const seq of perms(len, [])) {
+      const junctions = len - 1;
+      const seps = [new Array(junctions).fill('')];
+      for (const sy of SYMS) {
+        for (let j = 0; j < junctions; j++) { const a = new Array(junctions).fill(''); a[j] = sy; seps.push(a); }
+        if (junctions > 1) seps.push(new Array(junctions).fill(sy));
+      }
+      for (const mode of CAP_MODES) {
+        let wi = 0;
+        const parts = seq.map((x) => (x.w ? mode(x.t, wi++) : x.t));
+        for (const sp of seps) {
+          if (n++ >= MAX_CANDIDATES) return;
+          let out = parts[0];
+          for (let k = 1; k < parts.length; k++) out += sp[k - 1] + parts[k];
+          yield out;
+        }
+      }
     }
   }
 }

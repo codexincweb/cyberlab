@@ -368,3 +368,4 @@ body.auth-mode .sitefoot{padding-bottom:20px}
 .mask b{display:inline-flex;align-items:center;justify-content:center;width:26px;height:36px;border-radius:7px;border:1.5px solid rgba(255,255,255,.18);font:700 18px var(--mono,monospace);background:rgba(255,255,255,.04);color:var(--dim,#7e918b)}
 .mask b.on{border-color:#34f5a5;color:#34f5a5;background:rgba(52,245,165,.1);animation:rise .25s}
 .boot-logo:has(.boot-ring){margin-bottom:34px}
+.lbshare-img{width:100%;max-width:420px;height:auto;border-radius:14px;align-self:center}

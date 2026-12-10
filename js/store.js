@@ -3,7 +3,7 @@
 const GUEST_KEY = 'cyberlab.v1';
 let KEY = GUEST_KEY;
 
-const blank = () => ({ v: 1, xp: 0, name: '', labs: {}, badges: {}, streak: { count: 0, last: '' }, cert: null, onboarded: false });
+const blank = () => ({ v: 1, xp: 0, spent: 0, name: '', labs: {}, badges: {}, streak: { count: 0, last: '' }, cert: null, onboarded: false });
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const clampInt = (n, lo, hi) => (Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.floor(n))) : lo);
 export const cleanName = (n) => String(n == null ? '' : n).replace(/[<>\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -13,6 +13,7 @@ export function sanitize(raw) {
   const s = blank();
   if (!isObj(raw)) return s;
   s.xp = clampInt(raw.xp, 0, 1e6);
+  s.spent = clampInt(raw.spent, 0, 1e6);
   s.name = typeof raw.name === 'string' ? raw.name.replace(/[<>]/g, '').slice(0, 40) : '';
   if (isObj(raw.labs)) {
     for (const [id, l] of Object.entries(raw.labs)) {
@@ -38,7 +39,9 @@ export function sanitize(raw) {
 export function mergeStates(a, b) {
   a = sanitize(a); b = sanitize(b);
   const m = blank();
-  m.xp = Math.max(a.xp, b.xp);
+  // XP is kept as earned-minus-spent, so hint costs survive a sync between devices.
+  m.spent = Math.max(a.spent, b.spent);
+  m.xp = Math.max(0, Math.max(a.xp + a.spent, b.xp + b.spent) - m.spent);
   m.name = a.name || b.name;
   for (const id of new Set([...Object.keys(a.labs), ...Object.keys(b.labs)])) {
     const la = a.labs[id] || { solved: {}, best: 0 };
@@ -112,6 +115,14 @@ export const store = {
     save();
     emit();
     return xp;
+  },
+  /** Takes XP away (hints). Never goes below zero. Returns what was actually taken. */
+  spend(n) {
+    const d = Math.max(0, Math.min(Math.floor(n), state.xp));
+    if (!d) return 0;
+    state.xp -= d; state.spent += d;
+    save(); emit();
+    return d;
   },
   setBest(labId, pct) {
     const l = lab(labId);

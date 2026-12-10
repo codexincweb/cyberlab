@@ -1,5 +1,5 @@
 import { h, icon } from '../ui.js';
-import { award } from '../game.js';
+import { award, spendXp } from '../game.js';
 import { store } from '../store.js';
 import { caesar, rot13, reverse, vigenere, b64encode, b64decode, hexEncode, hexDecode, binEncode, binDecode } from '../lib/ciphers.js';
 
@@ -99,6 +99,7 @@ export default {
       const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'Need a hint? (−5 XP each)');
       hintBtn.addEventListener('click', () => {
         if (hints >= p.hints.length) return;
+        if (!store.isSolved('crypto', p.id)) spendXp(5);
         hintBox.append(h('div', { class: 'hint' }, p.hints[hints]));
         hints++;
         if (hints >= p.hints.length) hintBtn.hidden = true;
@@ -107,8 +108,7 @@ export default {
       function check() {
         const guess = flagIn.value.trim().replace(/\s+/g, '').toUpperCase();
         if (guess === p.flag.toUpperCase()) {
-          const reward = Math.max(5, p.xp - 5 * hints);
-          const got = award('crypto', p.id, reward);
+          const got = award('crypto', p.id, p.xp);
           d.classList.add('solved');
           mark.hidden = false;
           learn.hidden = false;

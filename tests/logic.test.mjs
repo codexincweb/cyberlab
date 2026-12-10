@@ -198,14 +198,17 @@ eq(M.streak.last, '2026-12-05', 'merge keeps latest streak'); ok(M.cert && M.cer
 ok(mergeStates(null, undefined).xp === 0 && sanitize({ onboarded: 'yes' }).onboarded === false, 'merge/sanitize handle junk');
 eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0].title.includes('Zed'), 'onboarding uses the name');
 
-// ---- leaderboard (top 20, auto-delete, honest XP) ----
+// ---- leaderboard (top 5, auto-delete, honest XP) ----
 {
   const { setDeps, repo } = await import('../api/_lib/deps.js');
   const { createMemoryRepo } = await import('../api/_lib/repo-memory.js');
-  const { recordScore, board, SEEDS, LIMIT } = await import('../api/_lib/leaderboard.js');
+  const { recordScore, board, SEEDS, ALL_LIMIT: LIMIT } = await import('../api/_lib/leaderboard.js');
   const { xpCap, honestXp, MAX_XP, CATALOG } = await import('../api/_lib/xpcap.js');
   const { PUZZLES: PZ } = await import('../js/labs/crypto.js');
   const { PEOPLE } = await import('../js/labs/profiling.js');
+  const { mergeStates: _ms } = await import('../js/store.js');
+  eq(honestXp({ xp: PZ[0].xp - 10, spent: 10, labs: { crypto: { solved: { p1: true } } } }), PZ[0].xp - 10, 'spent XP reduces the honest total');
+  eq(_ms({ xp: 40, spent: 10, labs: {} }, { xp: 40, spent: 0, labs: {} }).xp, 40, 'merge keeps hint costs');
   eq(MAX_XP, 1021 + 45, 'max honest XP = labs + learn quizzes');
   eq(PEOPLE.reduce((n, p) => n + p.xp, 0), 200, 'profile lab XP');
   const mk = (ids) => ({ xp: 99999, labs: { crypto: { solved: Object.fromEntries(ids.map((i) => [i, true])), best: 0 } } });
@@ -217,14 +220,14 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
   setDeps({ repo: createMemoryRepo() });
   const user = (n) => ({ id: 'u-' + n, username: 'student' + n });
   let b = await board(user(0), null);
-  eq(b.top.length, LIMIT, 'board starts with 20 generic names'); eq(b.top[0].name, SEEDS[0][0], 'top seed first');
+  eq(b.top.length, LIMIT, 'board starts with 5 generic names'); eq(b.top[0].name, SEEDS[0][0], 'top seed first');
   const solve = (xp) => ({ xp, labs: { traffic: { solved: { m1: true, m2: true, m3: true, m4: true } }, crypto: { solved: Object.fromEntries(PZ.map((p) => [p.id, true])) } } });
   await recordScore(user(1), { xp: 0, labs: {} }); b = await board(user(1), null); ok(!b.top.some((r) => r.me), 'zero XP is not listed');
   await recordScore(user(1), solve(9999)); b = await board(user(1), solve(9999));
   const me = b.top.find((r) => r.me); ok(me && me.xp === honestXp(solve(9999)), 'real student enters with capped XP: ' + (me && me.xp));
-  eq(b.top.length, LIMIT, 'still exactly 20 rows'); ok(!b.top.some((r) => r.name === 'hexhunter'), 'lowest generic name was removed');
-  eq(await repo().lbCount(), LIMIT, 'database holds 20 rows, not 21');
-  // fill with many real students and watch every generic name disappear, rows stay at 20
+  eq(b.top.length, LIMIT, 'still exactly 5 rows'); ok(!b.top.some((r) => r.name === 'tunde_sec'), 'lowest generic name was removed');
+  eq(await repo().lbCount(), LIMIT, 'database holds 5 rows, not 6');
+  // fill with many real students and watch every generic name disappear, rows stay at 5
   for (let i = 2; i < 40; i++) await recordScore(user(i), { xp: 1, labs: { crypto: { solved: { p1: true, p2: true, p3: true } } } });
   ok((await repo().lbCount()) === LIMIT, 'never more than 20 rows after 40 students');
   const lowReal = (await repo().lbTop(LIMIT)).filter((r) => r.user_id).length; ok(lowReal >= 1, 'real students are in the list');
@@ -233,7 +236,7 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
   const loser = (await repo().lbTop(LIMIT))[LIMIT - 1];
   await recordScore(user(99), full);
   const after = await repo().lbTop(LIMIT);
-  eq(after.length, LIMIT, 'still 20 after a new leader'); eq(after[0].username, 'student99', 'new leader on top');
+  eq(after.length, LIMIT, 'still 5 after a new leader'); eq(after[0].username, 'student99', 'new leader on top');
   ok(!after.some((r) => r.username === loser.username && r.user_id === loser.user_id), 'the displaced entry was deleted');
   const ids = [...(await repo().lbTop(100))].length; eq(ids, LIMIT, 'table has no leftovers');
   // below the cut-off nothing is stored
@@ -288,6 +291,13 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
   eq(maskText(pw, matchMask(pw, 'mincom')), '********mincom', 'longer runs reveal fully');
   eq(maskText(pw, matchMask(pw, 'EMMA')), 'emma**********', 'matching ignores capitals but shows the real ones');
   eq(maskText('Bruno2005', matchMask('Bruno2005', 'zzzzzzzz')), '*********', 'no match shows nothing');
+  const { PEOPLE: PP } = await import('../js/labs/profiling.js');
+  const { parseInput: pi, crack: ck, countCandidates: cc, MAX_CANDIDATES: MC } = await import('../js/lib/profiler.js');
+  const kws = ['bru 2005', 'ars 7 sak 01', 'ibr 1206 abu', 'kel 4471 lag', 'mar kan 1980 ph'];
+  eq(PP.map((p) => p.password).join(), 'Bru2005,ars7sak01,Ibr@1206abu,Kel_4471_Lag,Mar!Kan1980PH', 'short passwords');
+  for (let i = 0; i < 5; i++) { const { words, nums } = pi(kws[i]); const r = await ck(sha256(PP[i].password), words, nums); eq(r.found, PP[i].password, 'wordlist cracks ' + PP[i].id); }
+  { const { words, nums } = pi('a1b c2d e3f g4h 11 22 33 44 55'); eq(words.length + nums.length, 7, 'at most 7 keywords'); ok(cc(words, nums) <= MC + 1, 'guess count is capped'); }
+  { const { words, nums } = pi('amaka bruno dog'); const r = await ck(sha256('Bru2005'), words, nums); ok(!r.found, 'full words alone do not find the short password'); }
 }
 
 console.log(fail ? `\n${fail} FAILED` : '\nall logic tests passed');

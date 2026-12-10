@@ -23,7 +23,7 @@ export function runOnboarding(root, name) {
     const dots = h('div', { class: 'ob-dots', 'aria-hidden': 'true' }, list.map(() => h('i')));
     const next = h('button', { class: 'btn primary', type: 'button' });
     const skip = h('button', { class: 'btn ghost small', type: 'button', onClick: finish }, 'Skip intro');
-    const bubble = h('div', { class: 'ob-bubble' }, h('div', { class: 'ob-from mono' }, 'CODEX // hacker'), title, text);
+    const bubble = h('div', { class: 'ob-bubble' }, h('div', { class: 'ob-from mono' }, 'CYBOT // hacker'), title, text);
     root.replaceChildren(h('div', { class: 'ob' },
       h('div', { class: 'ob-stage' }, hacker, bubble),
       dots,

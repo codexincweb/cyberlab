@@ -76,7 +76,7 @@ export function createNeonRepo(url) {
     lbSeed: async (seeds) => { for (let i = 0; i < seeds.length; i++) await sql`INSERT INTO leaderboard (id, user_id, username, xp, is_seed) VALUES (${'seed-' + i}, NULL, ${seeds[i][0]}, ${seeds[i][1]}, true) ON CONFLICT (id) DO NOTHING`; },
     lbUpsert: (userId, username, xp) => sql`
       INSERT INTO leaderboard (id, user_id, username, xp, is_seed) VALUES (${'u:' + userId}, ${userId}, ${username}, ${xp}, false)
-      ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, xp = GREATEST(leaderboard.xp, EXCLUDED.xp), updated_at = now()`,
+      ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, xp = EXCLUDED.xp, updated_at = now()`,
     lbTrim: (limit) => sql`DELETE FROM leaderboard WHERE id NOT IN (SELECT id FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit})`,
     lbTop: (limit) => sql`SELECT user_id, username, xp FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
 

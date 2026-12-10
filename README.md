@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v13` in this release, so use `cyberlab-v14` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v15` in this release, so use `cyberlab-v16` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -220,3 +220,11 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - Scores are capped on the server by the challenges a student's saved progress shows as solved, so an edited XP number cannot jump the queue.
 
 **Run the `leaderboard` and `weekly` tables from `db/schema.sql` in the Neon SQL Editor before using it.**
+
+
+## v13 changes
+- PPA Lab: short, abbreviated passwords (for example `Bru2005`). The hint now reveals 3 random characters of the hidden pattern for 5 XP; two characters always stay hidden.
+- Every hint in every lab now deducts 5 XP straight away (never below 0).
+- All-time leaderboard shows only the top 5 in a card. Students inside the top 5 get a Share button; the admin dashboard always has the shareable top-5 card (all time or this week).
+- Onboarding message is signed `CYBOT // hacker`.
+- If old generic names remain in the all-time board, run `DELETE FROM leaderboard WHERE is_seed;` once in Neon.

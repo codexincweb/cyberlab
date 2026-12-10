@@ -32,4 +32,8 @@ export function xpCap(data) {
   }
   return sum;
 }
-export const honestXp = (data) => Math.max(0, Math.min(Number(data && data.xp) || 0, xpCap(data)));
+const num = (v) => Math.max(0, Number(v) || 0);
+/** XP earned in total (before hint costs), capped by what the solved challenges allow. */
+export const honestGross = (data) => Math.min(num(data && data.xp) + num(data && data.spent), xpCap(data));
+/** XP the student has right now: honest earnings minus what they spent on hints. */
+export const honestXp = (data) => Math.max(0, honestGross(data) - num(data && data.spent));

@@ -27,6 +27,13 @@ export function award(labId, itemId, xp) {
   return got;
 }
 
+/** Takes XP for a hint, right away. */
+export function spendXp(n) {
+  const d = store.spend(n);
+  if (d) toast(`−${d} XP`, 'xp');
+  return d;
+}
+
 /** Record a session score (0-100) for a lab. */
 export function finish(labId, pct) {
   store.setBest(labId, pct);

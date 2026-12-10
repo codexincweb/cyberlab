@@ -2,6 +2,7 @@ import { h, toast } from './ui.js';
 import * as be from './auth/backend.js';
 import { account } from './auth/session.js';
 import { money } from './payview.js';
+import { shareBlock } from './leaderboardcard.js';
 
 const when = (iso) => { try { return new Date(iso).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };
 
@@ -11,8 +12,21 @@ export function adminView(root) {
   const u = account().user;
   if (!u || !u.admin) { wrap.append(h('div', { class: 'card' }, h('h1', {}, 'Not available'), h('p', { class: 'muted' }, 'This page is for admins only.'))); return; }
   const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading…'));
+  const boardBox = h('div', { class: 'card stack', 'data-board-share': '' }, h('b', {}, 'Share the leaderboard'), h('p', { class: 'small muted' }, 'Loading…'));
+  let brange = 'all';
+  async function loadBoard() {
+    const tabs = ['all', 'week'].map((r) => h('button', { class: `btn small${r === brange ? ' primary' : ''}`, type: 'button', 'data-brange': r, onClick: () => { brange = r; loadBoard(); } }, r === 'all' ? 'All time' : 'This week'));
+    try {
+      const d = await be.leaderboard(brange);
+      const top = d.top.slice(0, 5);
+      boardBox.replaceChildren(h('b', {}, 'Share the leaderboard'), h('div', { class: 'row' }, ...tabs),
+        shareBlock(top, 'TOP 5 DEFENDERS', brange === 'all' ? 'All-time leaderboard' : 'This week', brange === 'all' ? 'The CyberLab all-time top 5.' : 'The CyberLab top 5 this week.'));
+    } catch { boardBox.replaceChildren(h('b', {}, 'Share the leaderboard'), h('p', { class: 'small muted' }, 'Could not load the leaderboard.')); }
+  }
   const refresh = h('button', { class: 'btn small', type: 'button' }, 'Refresh');
-  wrap.append(h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'eyebrow' }, 'Admin'), h('h1', {}, 'Payment claims')), refresh),
+  wrap.append(h('div', { class: 'row between' }, h('div', {}, h('div', { class: 'eyebrow' }, 'Admin'), h('h1', {}, 'Admin dashboard')), refresh),
+    boardBox,
+    h('h2', {}, 'Payment claims'),
     h('p', { class: 'small muted' }, 'Only approve a claim after you see a matching credit in your bank app: right amount, and the reference code in the description or the sender name.'), list);
 
   async function act(fn, ref, done) {
@@ -36,6 +50,6 @@ export function adminView(root) {
       }));
     } catch (e) { list.replaceChildren(h('div', { class: 'auth-err on' }, be.friendlyError(e) || 'Could not load claims.')); }
   }
-  refresh.addEventListener('click', load);
-  load();
+  refresh.addEventListener('click', () => { load(); loadBoard(); });
+  load(); loadBoard();
 }

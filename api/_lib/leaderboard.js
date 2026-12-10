@@ -4,8 +4,12 @@
 import { repo } from './deps.js';
 import { honestXp } from './xpcap.js';
 
-export const LIMIT = 20;
-export const SEEDS = [
+export const LIMIT = 20;      // weekly board
+export const ALL_LIMIT = 5;   // all-time board
+// Made-up names. The all-time board shows only 5, starting at 150 XP so real students can reach it.
+export const SEEDS = [['NullByte_', 220], ['zer0_cool', 200], ['Ada_Hacks', 180], ['shadowfox', 165], ['tunde_sec', 150]];
+// The weekly board shows 20 names, with smaller scores because they only count one week.
+const WEEK_NAMES = [
   ['NullByte_', 250], ['zer0_cool', 235], ['Ada_Hacks', 220], ['shadowfox', 205], ['tunde_sec', 190],
   ['CipherQueen', 178], ['Mallam_Root', 166], ['ghost_ping', 155], ['Chidi404', 145], ['KernelKing', 135],
   ['binary_baba', 125], ['ngozi.codes', 115], ['r00tkit', 105], ['Zainab_Sec', 95], ['packet_wolf', 85],
@@ -32,16 +36,17 @@ export async function recordScore(user, data) {
   if (!has) {
     const count = await db.lbCount();
     const min = await db.lbMin();
-    if (count >= LIMIT && !(xp > min)) return; // not good enough to get in
+    if (count >= ALL_LIMIT && !(xp > min)) return; // not good enough to get in
   }
   await db.lbUpsert(user.id, displayName(user, data), xp);
-  await db.lbTrim(LIMIT);
+  await db.lbTrim(ALL_LIMIT);
 }
 
 /** The board as the browser sees it. */
 export async function board(user, data) {
   await ensureSeeded();
-  const rows = await repo().lbTop(LIMIT);
+  await repo().lbTrim(ALL_LIMIT); // keeps the table at 5 rows, even if it held more before
+  const rows = await repo().lbTop(ALL_LIMIT);
   const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id }));
   const xp = honestXp(data);
   const mine = top.find((r) => r.me);
@@ -63,7 +68,7 @@ export function weekResetIn(now = Date.now()) {
   const start = Date.parse(weekKey(now) + 'T00:00:00Z') - LAGOS;
   return start + 7 * 24 * HOUR - now;
 }
-export const WEEK_SEEDS = SEEDS.map(([n, x]) => [n, Math.max(10, Math.round(x / 2.5))]);
+export const WEEK_SEEDS = WEEK_NAMES.map(([n, x]) => [n, Math.max(10, Math.round(x / 2.5))]);
 
 async function ensureWeek(now) {
   const wk = weekKey(now);

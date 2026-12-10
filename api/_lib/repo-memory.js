@@ -50,7 +50,7 @@ export function createMemoryRepo() {
     lbMin: async () => (lbM.size ? Math.min(...[...lbM.values()].map((r) => r.xp)) : 0),
     lbHas: async (userId) => lbM.has('u:' + userId),
     lbSeed: async (seeds) => { seeds.forEach(([n, x], i) => { if (!lbM.has('seed-' + i)) lbM.set('seed-' + i, { id: 'seed-' + i, user_id: null, username: n, xp: x, is_seed: true, t: i }); }); },
-    lbUpsert: async (userId, username, xp) => { const k = 'u:' + userId; const o = lbM.get(k); lbM.set(k, { id: k, user_id: userId, username, xp: Math.max(o ? o.xp : 0, xp), is_seed: false, t: o ? o.t : ++tick + 1000 }); },
+    lbUpsert: async (userId, username, xp) => { const k = 'u:' + userId; const o = lbM.get(k); lbM.set(k, { id: k, user_id: userId, username, xp, is_seed: false, t: o ? o.t : ++tick + 1000 }); },
     lbTrim: async (limit) => { for (const r of lbSorted().slice(limit)) lbM.delete(r.id); },
     lbTop: async (limit) => lbSorted().slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
     wkCount: async (week) => [...wkM.values()].filter((r) => r.week === week).length,

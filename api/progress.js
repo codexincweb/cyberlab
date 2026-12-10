@@ -3,7 +3,7 @@ import { sha256, parseCookies, COOKIE, sameOriginPost } from './_lib/security.js
 import { sanitize } from '../js/store.js';
 import { isPaid } from './_lib/pay.js';
 import { recordScore, recordWeekly, renameEverywhere } from './_lib/leaderboard.js';
-import { honestXp } from './_lib/xpcap.js';
+import { honestXp, honestGross } from './_lib/xpcap.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -29,9 +29,9 @@ export default async function handler(req, res) {
       if (typeof prev === 'string') { try { prev = JSON.parse(prev); } catch { prev = null; } }
       await repo().putProgress(user.id, JSON.stringify(clean));
       // Leaderboard is a bonus: a failure here must never lose the student's progress.
-      const gained = honestXp(clean) - honestXp(prev);
+      const gained = honestGross(clean) - honestGross(prev);
       if (String(clean.name || '') !== String((prev && prev.name) || '')) { try { await renameEverywhere(user, clean); } catch (e) { console.error('rename failed', e && e.message); } }
-      if (gained !== 0) {
+      if (gained !== 0 || honestXp(clean) !== honestXp(prev)) {
         try { await recordScore(user, clean); } catch (e) { console.error('leaderboard update failed', e && e.message); }
         try { await recordWeekly(user, gained, Date.now(), clean); } catch (e) { console.error('weekly update failed', e && e.message); }
       }

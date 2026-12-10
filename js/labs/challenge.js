@@ -1,6 +1,6 @@
 // Shared card for "find the answer, submit it, earn XP" challenges (used by the newer hacking labs).
 import { h, icon } from '../ui.js';
-import { award } from '../game.js';
+import { award, spendXp } from '../game.js';
 import { store } from '../store.js';
 
 /**
@@ -23,13 +23,13 @@ export function challengeCard(spec, open = false) {
   hintBtn.hidden = !hints.length;
   hintBtn.addEventListener('click', () => {
     if (used >= hints.length) return;
+    if (!solved()) spendXp(hintCost);
     hintBox.append(h('div', { class: 'hint' }, hints[used++]));
     if (used >= hints.length) hintBtn.hidden = true;
   });
 
   function markSolved(msg) {
-    const reward = Math.max(5, xp - hintCost * used);
-    const got = award(lab, id, reward);
+    const got = award(lab, id, xp);
     d.classList.add('solved');
     mark.hidden = false; why.hidden = false; fb.hidden = false;
     fb.className = 'feedback good';

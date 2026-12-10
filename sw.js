@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you change any file so phones fetch the update.
-const VERSION = 'cyberlab-v14';
+const VERSION = 'cyberlab-v15';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
@@ -8,7 +8,7 @@ const ASSETS = [
   'js/learn.js', 'js/certificate.js', 'js/certview.js', 'js/certpreview.js', 'js/payview.js', 'js/adminview.js',
   'js/data/emails.js', 'js/data/links.js', 'js/data/traffic.js', 'js/data/wordlists.js', 'js/data/learn.js',
   'js/lib/ciphers.js', 'js/lib/sha256.js', 'js/lib/strength.js', 'js/lib/url.js', 'js/lib/ascii.js', 'js/lib/pdf.js',
-  'js/labs/index.js', 'js/labs/phishing.js', 'js/labs/links.js', 'js/labs/password.js', 'js/labs/traffic.js', 'js/labs/crypto.js', 'js/labs/sqli.js', 'js/labs/recon.js', 'js/labs/profiling.js', 'js/labs/challenge.js', 'js/leaderboard.js', 'js/lib/minisql.js', 'js/lib/profiler.js',
+  'js/labs/index.js', 'js/labs/phishing.js', 'js/labs/links.js', 'js/labs/password.js', 'js/labs/traffic.js', 'js/labs/crypto.js', 'js/labs/sqli.js', 'js/labs/recon.js', 'js/labs/profiling.js', 'js/labs/challenge.js', 'js/leaderboard.js', 'js/leaderboardcard.js', 'js/lib/minisql.js', 'js/lib/profiler.js',
 ];
 
 self.addEventListener('install', (e) => {
