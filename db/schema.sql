@@ -86,3 +86,23 @@ CREATE TABLE IF NOT EXISTS weekly (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS weekly_week_xp_idx ON weekly(week, xp DESC);
+
+-- Analytics (anonymous). A random visitor id, no names or emails. Old rows are deleted automatically.
+CREATE TABLE IF NOT EXISTS presence (
+  vid     text PRIMARY KEY,
+  user_id uuid,
+  seen_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS presence_seen_idx ON presence(seen_at);
+CREATE TABLE IF NOT EXISTS daily_views (
+  day  date NOT NULL,
+  path text NOT NULL,
+  n    integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, path)
+);
+CREATE TABLE IF NOT EXISTS daily_visitors (
+  day     date NOT NULL,
+  vid     text NOT NULL,
+  user_id uuid,
+  PRIMARY KEY (day, vid)
+);

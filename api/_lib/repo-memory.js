@@ -8,6 +8,7 @@ export function createMemoryRepo() {
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const wkM = new Map();
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
+  const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
@@ -18,7 +19,7 @@ export function createMemoryRepo() {
     findUserById: async (id) => pub(users.get(id)),
     createUser: async ({ email, username, pwHash, googleSub, verified }) => {
       if (byEmail(email)) return null;
-      const u = { id: randomUUID(), email, username, pw_hash: pwHash, google_sub: googleSub, email_verified: verified };
+      const u = { id: randomUUID(), email, username, pw_hash: pwHash, google_sub: googleSub, email_verified: verified, created_at: new Date().toISOString() };
       users.set(u.id, u); return pub(u);
     },
     markVerified: async (id) => { users.get(id).email_verified = true; },
@@ -65,5 +66,33 @@ export function createMemoryRepo() {
     wkRename: async (userId, name) => { const r = wkM.get('u:' + userId); if (r) r.username = name; },
     getProgress: async (id) => progress.get(id) || null,
     putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
+
+    track: async ({ vid, userId, path, day }) => {
+      const o = presenceM.get(vid); presenceM.set(vid, { user_id: userId || (o && o.user_id) || null, seen: Date.now() });
+      if (path !== null) {
+        const k = day + '|' + path; viewsM.set(k, (viewsM.get(k) || 0) + 1);
+        const vk = day + '|' + vid; const v = visM.get(vk); visM.set(vk, { day, vid, user_id: userId || (v && v.user_id) || null });
+      }
+    },
+    analytics: async ({ from, from7 }) => {
+      const us = [...users.values()]; const lag = (iso) => new Date(Date.parse(iso) + 3600000).toISOString().slice(0, 10);
+      const signups = {}; for (const u of us) { const d = lag(u.created_at); signups[d] = (signups[d] || 0) + 1; }
+      const live = [...presenceM.values()].filter((p) => Date.now() - p.seen < 300000);
+      const views = {}; const top = {};
+      for (const [k, n] of viewsM) { const [d, p] = k.split('|'); if (d >= from) views[d] = (views[d] || 0) + n; if (d >= from7) top[p] = (top[p] || 0) + n; }
+      const vis = {}; const wv = new Set(); const wu = new Set();
+      for (const v of visM.values()) { if (v.day >= from) vis[v.day] = (vis[v.day] || 0) + 1; if (v.day >= from7) { wv.add(v.vid); if (v.user_id) wu.add(v.user_id); } }
+      const paid = new Set([...repoPay.values()].filter((p) => p.status === 'paid').map((p) => p.user_id)).size;
+      return {
+        users: { total: us.length, verified: us.filter((u) => u.email_verified).length },
+        signups: Object.entries(signups).map(([day, n]) => ({ day, n })),
+        online: { total: live.length, signed: live.filter((p) => p.user_id).length },
+        views: Object.entries(views).map(([day, n]) => ({ day, n })), visitors: Object.entries(vis).map(([day, n]) => ({ day, n })),
+        week: { visitors: wv.size, students: wu.size },
+        top: Object.entries(top).map(([path, n]) => ({ path, n })).sort((a, b) => b.n - a.n).slice(0, 10),
+        paid, pending: [...claimsM.values()].filter((c) => repoPay.get(c.tx_ref)?.status === 'pending').length,
+      };
+    },
+    allProgress: async () => [...progress.values()],
   };
 }

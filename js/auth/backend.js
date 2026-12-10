@@ -103,6 +103,7 @@ export async function confirmPayment(txRef, transactionId) { return call('pay/co
 // ---- manual bank transfer: student says "I paid", an admin approves ----
 export const manualInfo = () => call('pay/manual', { method: 'POST', body: {} });
 export const claimPayment = (senderName, note) => call('pay/claim', { method: 'POST', body: { sender_name: senderName, note } });
+export const adminStats = () => call('stats');
 export const adminClaims = async () => (await call('pay/admin-list')).claims || [];
 export const adminApprove = (ref) => call('pay/approve', { method: 'POST', body: { tx_ref: ref } });
 export const adminReject = (ref) => call('pay/reject', { method: 'POST', body: { tx_ref: ref } });

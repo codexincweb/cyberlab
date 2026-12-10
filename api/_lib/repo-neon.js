@@ -97,5 +97,34 @@ export function createNeonRepo(url) {
     putProgress: (userId, json) => sql`
       INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())
       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+
+    // ---------- analytics ----------
+    track: async ({ vid, userId, path, day }) => {
+      await sql`INSERT INTO presence (vid, user_id, seen_at) VALUES (${vid}, ${userId}, now())
+        ON CONFLICT (vid) DO UPDATE SET seen_at = now(), user_id = COALESCE(EXCLUDED.user_id, presence.user_id)`;
+      if (path !== null) {
+        await sql`INSERT INTO daily_views (day, path, n) VALUES (${day}, ${path}, 1) ON CONFLICT (day, path) DO UPDATE SET n = daily_views.n + 1`;
+        await sql`INSERT INTO daily_visitors (day, vid, user_id) VALUES (${day}, ${vid}, ${userId})
+          ON CONFLICT (day, vid) DO UPDATE SET user_id = COALESCE(EXCLUDED.user_id, daily_visitors.user_id)`;
+      }
+      if (Math.random() < 0.02) {
+        await sql`DELETE FROM presence WHERE seen_at < now() - interval '2 days'`;
+        await sql`DELETE FROM daily_views WHERE day < (now() - interval '120 days')::date`;
+        await sql`DELETE FROM daily_visitors WHERE day < (now() - interval '120 days')::date`;
+      }
+    },
+    analytics: async ({ from, from7 }) => {
+      const u = await one(sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE email_verified))::int AS verified FROM users`);
+      const signups = await sql`SELECT (created_at AT TIME ZONE 'Africa/Lagos')::date::text AS day, count(*)::int AS n FROM users WHERE created_at > now() - interval '40 days' GROUP BY 1`;
+      const on = await one(sql`SELECT count(*)::int AS total, count(user_id)::int AS signed FROM presence WHERE seen_at > now() - interval '5 minutes'`);
+      const views = await sql`SELECT day::text AS day, sum(n)::int AS n FROM daily_views WHERE day >= ${from} GROUP BY day`;
+      const vis = await sql`SELECT day::text AS day, count(*)::int AS n FROM daily_visitors WHERE day >= ${from} GROUP BY day`;
+      const wk = await one(sql`SELECT count(DISTINCT vid)::int AS visitors, count(DISTINCT user_id)::int AS students FROM daily_visitors WHERE day >= ${from7}`);
+      const top = await sql`SELECT path, sum(n)::int AS n FROM daily_views WHERE day >= ${from7} GROUP BY path ORDER BY n DESC LIMIT 10`;
+      const paid = await one(sql`SELECT count(DISTINCT user_id)::int AS n FROM payments WHERE status = 'paid'`);
+      const pend = await one(sql`SELECT count(*)::int AS n FROM payment_claims c JOIN payments p ON p.tx_ref = c.tx_ref WHERE p.status = 'pending'`);
+      return { users: u, signups, online: on, views, visitors: vis, week: wk, top, paid: paid.n, pending: pend.n };
+    },
+    allProgress: async (limit = 5000) => (await sql`SELECT data FROM progress LIMIT ${limit}`).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data)),
   };
 }

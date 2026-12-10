@@ -40,11 +40,32 @@ const split = (tpl, vals) => { // tpl pieces alternate with user values
   return out;
 };
 
+const PROFILES = {
+  amina: { name: 'Amina Yusuf', bio: 'Student at FUT Minna. Loves coffee and code.', friends: 312, posts: ['Finally finished my lab report!', 'Who is up for the study group tonight?'] },
+  tunde: { name: 'Tunde Bakare', bio: 'Football, music and good food.', friends: 148, posts: ['Match day! Come on you Gunners.', 'New phone, who dis?'] },
+  admin: { name: 'Site Administrator', bio: 'Manages the shop. Keep this account safe.', friends: 5, posts: ['Server backup finished.', 'Reminder: change passwords every 90 days.'] },
+  ngozi: { name: 'Ngozi Eze', bio: 'Shop staff. Here to help.', friends: 87, posts: ['New stock arrived today.', 'Closing early on Friday.'] },
+};
+function profileView(username, role, bypassed) {
+  const p = PROFILES[username] || { name: username, bio: 'No bio yet.', friends: 0, posts: [] };
+  return h('div', { class: 'stack sqli-profile', 'data-profile': username },
+    h('div', { class: 'card stack' },
+      h('div', { class: 'row' }, h('div', { class: 'avatar-lg' }, p.name[0]),
+        h('div', {}, h('b', {}, p.name), h('div', { class: 'small muted' }, `@${username} · ${role}`))),
+      h('p', { class: 'small' }, p.bio),
+      h('div', { class: 'small muted' }, `${p.friends} friends · ${p.posts.length} posts`),
+      p.posts.map((t) => h('div', { class: 'hint' }, t))),
+    bypassed
+      ? h('div', { class: 'feedback bad access-alert', role: 'alert' }, h('strong', {}, 'ACCESS GAINED. '), `You are inside ${p.name}'s account and you never knew the password. A real attacker could read private messages, post as this person or change the password. This is what SQL injection can do.`)
+      : h('div', { class: 'feedback good' }, 'Normal login with the correct password.'));
+}
+
 function loginDemo(onResult) {
   const u = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Username', 'aria-label': 'Login username' });
   const p = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Password', 'aria-label': 'Login password' });
   const q = h('div', {});
   const res = h('div', { class: 'feedback', hidden: true });
+  const prof = h('div', {});
   const secure = h('input', { type: 'checkbox', 'aria-label': 'Use a parameterised query' });
   const btn = h('button', { class: 'btn primary', type: 'button' }, icon('lock', 16), 'Log in');
   function run() {
@@ -53,7 +74,7 @@ function loginDemo(onResult) {
     q.replaceChildren(useSecure
       ? queryView([{ t: 'SELECT id, username, role FROM users WHERE username = ? AND password = ?' }])
       : queryView(split(["SELECT id, username, role FROM users WHERE username = '", "' AND password = '", "'"], [uv, pv])));
-    res.hidden = false;
+    res.hidden = false; prof.replaceChildren();
     let rows; let err = null;
     let vulnRows = null;
     try { vulnRows = runQuery(LOGIN_SQL(uv, pv), DB).rows; } catch { vulnRows = null; }
@@ -67,12 +88,16 @@ function loginDemo(onResult) {
     if (err) { res.className = 'feedback bad'; res.textContent = `Database error: ${err}`; }
     else if (rows.length) { res.className = 'feedback good'; res.textContent = `Logged in as ${rows[0][1]} (${rows[0][2]}). The query returned ${rows.length} of ${DB.users.length} accounts.`; }
     else { res.className = 'feedback bad'; res.textContent = 'Login failed: no account matched.'; }
+    if (!err && rows && rows.length) {
+      const legit = DB.users.some((x) => x.username === uv && x.password === pv);
+      prof.replaceChildren(profileView(String(rows[0][1]), String(rows[0][2]), !legit));
+    }
     onResult({ secure: useSecure, rows, err, vulnRows, user: uv, pass: pv });
   }
   btn.addEventListener('click', run);
   [u, p].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); }));
   const toggle = h('label', { class: 'row small' }, secure, ' Use a parameterised query (the fix)');
-  return { el: h('div', { class: 'stack' }, u, p, btn, toggle, q, res), secure };
+  return { el: h('div', { class: 'stack' }, u, p, btn, toggle, q, res, prof), secure };
 }
 
 function searchDemo(onResult) {

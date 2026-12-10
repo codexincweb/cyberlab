@@ -228,3 +228,7 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - All-time leaderboard shows only the top 5 in a card. Students inside the top 5 get a Share button; the admin dashboard always has the shareable top-5 card (all time or this week).
 - Onboarding message is signed `CYBOT // hacker`.
 - If old generic names remain in the all-time board, run `DELETE FROM leaderboard WHERE is_seed;` once in Neon.
+
+## v15: analytics
+- New table set (run `db/schema.sql` once in Neon): `presence`, `daily_views`, `daily_visitors`. They hold only a random anonymous id and page names, and old rows delete themselves.
+- Admin dashboard now shows: online now, registered, new sign-ups, visitors, page views, active students, certificates, top pages, 14-day charts and lab start/finish counts.
