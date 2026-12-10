@@ -242,5 +242,41 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
   ok(bb.me.rank === null && bb.me.needed >= 1, 'outsider is told how much XP is needed: ' + bb.me.needed);
 }
 
+// ---- weekly board ----
+{
+  const { setDeps, repo } = await import('../api/_lib/deps.js');
+  const { createMemoryRepo } = await import('../api/_lib/repo-memory.js');
+  const { weekKey, weekResetIn, recordWeekly, weekBoard, WEEK_SEEDS } = await import('../api/_lib/leaderboard.js');
+  eq(weekKey(Date.parse('2026-12-09T12:00:00Z')), '2026-12-07', 'Wednesday belongs to the Monday before it');
+  eq(weekKey(Date.parse('2026-12-13T22:59:00Z')), '2026-12-07', 'Sunday 23:59 Lagos is still the old week');
+  eq(weekKey(Date.parse('2026-12-13T23:00:00Z')), '2026-12-14', 'Monday 00:00 Lagos starts a new week');
+  eq(weekResetIn(Date.parse('2026-12-13T22:00:00Z')), 3600000, 'reset countdown');
+  setDeps({ repo: createMemoryRepo() });
+  const u = (n) => ({ id: 'w-' + n, username: 'wk' + n });
+  const t0 = Date.parse('2026-12-09T12:00:00Z');
+  let wb = await weekBoard(u(1), t0);
+  eq(wb.top.length, 20, 'weekly board starts with 20 generic names'); eq(wb.top[0].name, WEEK_SEEDS[0][0], 'top weekly seed');
+  await recordWeekly(u(1), 100, t0); await recordWeekly(u(1), 50, t0 + 1000);
+  wb = await weekBoard(u(1), t0 + 2000); eq(wb.me.xp, 150, 'weekly XP adds up'); ok(wb.me.rank !== null, 'student is on the weekly board');
+  eq(wb.top.length, 20, 'still 20 rows');
+  await recordWeekly(u(1), -5, t0); await recordWeekly(u(1), 0, t0); eq((await weekBoard(u(1), t0 + 2000)).me.xp, 150, 'zero or negative gains are ignored');
+  const next = Date.parse('2026-12-14T08:00:00Z');
+  wb = await weekBoard(u(1), next); eq(wb.me.xp, 0, 'new week starts at zero'); ok(wb.top.every((r) => !r.me), 'last week is cleared');
+  ok(!(repo().wkAll ? repo().wkAll() : []).some((r) => r.week !== '2026-12-14'), 'old weeks are deleted from the database');
+  for (let i = 2; i < 40; i++) await recordWeekly(u(i), 500, next);
+  ok(!(await repo().wkTop('2026-12-14', 100)).some((r) => r.user_id === null), 'every generic name is gone once real students beat them');
+}
+
+// ---- leaderboard names follow the profile name ----
+{
+  const { displayName } = await import('../api/_lib/leaderboard.js');
+  eq(displayName({ username: 'acct_user' }, { name: 'Billie Codes' }), 'Billie_Codes', 'profile name is used, spaces become underscores');
+  eq(displayName({ username: 'acct_user' }, { name: '' }), 'acct_user', 'falls back to the account username');
+  eq(displayName({ username: 'acct_user' }, { name: '<b>x' }), 'acct_user', 'too-short or junk names fall back');
+  eq(displayName({ username: 'u' }, { name: 'A'.repeat(50) }).length, 20, 'names are capped at 20 characters');
+  const { SEEDS } = await import('../api/_lib/leaderboard.js');
+  ok(SEEDS[0][1] <= 250 && SEEDS.every(([, x], i) => i === 0 || x < SEEDS[i - 1][1]), 'generic names stay within reach (top is 250 XP)');
+}
+
 console.log(fail ? `\n${fail} FAILED` : '\nall logic tests passed');
 process.exit(fail ? 1 : 0);

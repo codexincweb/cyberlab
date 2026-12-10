@@ -74,3 +74,15 @@ CREATE TABLE IF NOT EXISTS leaderboard (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS leaderboard_xp_idx ON leaderboard(xp DESC);
+
+-- Weekly leaderboard: XP earned this week. Old weeks are deleted automatically every Monday (Lagos time).
+CREATE TABLE IF NOT EXISTS weekly (
+  id         text PRIMARY KEY,
+  user_id    uuid UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  username   text NOT NULL,
+  week       text NOT NULL,
+  xp         integer NOT NULL,
+  is_seed    boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS weekly_week_xp_idx ON weekly(week, xp DESC);

@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v12` in this release, so use `cyberlab-v13` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v13` in this release, so use `cyberlab-v14` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -212,4 +212,11 @@ git push -u origin main
 Then in the repo go to Settings, Pages, deploy from the `main` branch root. If the repo already exists from v1, skip `git init` and `git remote add`, and just `git add .`, `git commit` and `git push`. Remember to keep the bumped `VERSION` in `sw.js`.
 
 ## Leaderboard
-Students see the top 20 by XP (usernames only, no emails). Until real students fill it, made-up names keep it populated, and they are removed first as real students take their places. The table never holds more than 20 rows: when someone is pushed out, their leaderboard row is deleted automatically (their account, progress and certificate are not touched). Scores are capped on the server by the challenges a student's saved progress shows as solved, so an edited XP number cannot jump the queue. **Run the new `leaderboard` table from `db/schema.sql` in the Neon SQL Editor before using it.**
+Two boards, both top 20 by XP, showing the profile name a student set (or their account username). No emails are ever shown.
+
+- **All time**: never more than 20 rows. When someone is pushed out, their row is deleted automatically (their account, progress and certificate are not touched).
+- **This week**: XP earned since Monday 00:00 (Lagos time). Last week's rows are deleted automatically when the new week starts.
+- Made-up names (top score 250 XP) keep both boards populated until real students pass them. They are removed first.
+- Scores are capped on the server by the challenges a student's saved progress shows as solved, so an edited XP number cannot jump the queue.
+
+**Run the `leaderboard` and `weekly` tables from `db/schema.sql` in the Neon SQL Editor before using it.**

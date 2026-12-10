@@ -6,11 +6,17 @@ import { honestXp } from './xpcap.js';
 
 export const LIMIT = 20;
 export const SEEDS = [
-  ['NullByte_', 930], ['zer0_cool', 885], ['Ada_Hacks', 842], ['shadowfox', 801], ['tunde_sec', 760],
-  ['CipherQueen', 714], ['Mallam_Root', 668], ['ghost_ping', 630], ['Chidi404', 590], ['KernelKing', 552],
-  ['binary_baba', 505], ['ngozi.codes', 470], ['r00tkit', 428], ['Zainab_Sec', 390], ['packet_wolf', 345],
-  ['ayo_exploit', 300], ['SudoSam', 255], ['Amaka_Dev', 205], ['0xFATIMA', 140], ['hexhunter', 60],
+  ['NullByte_', 250], ['zer0_cool', 235], ['Ada_Hacks', 220], ['shadowfox', 205], ['tunde_sec', 190],
+  ['CipherQueen', 178], ['Mallam_Root', 166], ['ghost_ping', 155], ['Chidi404', 145], ['KernelKing', 135],
+  ['binary_baba', 125], ['ngozi.codes', 115], ['r00tkit', 105], ['Zainab_Sec', 95], ['packet_wolf', 85],
+  ['ayo_exploit', 75], ['SudoSam', 65], ['Amaka_Dev', 55], ['0xFATIMA', 45], ['hexhunter', 30],
 ];
+
+/** The name shown on the boards: the name the student set in their profile, else their account username. */
+export function displayName(user, data) {
+  const n = String((data && data.name) || '').trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 20);
+  return n.length >= 3 ? n : String(user.username || 'student');
+}
 
 async function ensureSeeded() {
   if ((await repo().lbCount()) === 0) await repo().lbSeed(SEEDS);
@@ -28,7 +34,7 @@ export async function recordScore(user, data) {
     const min = await db.lbMin();
     if (count >= LIMIT && !(xp > min)) return; // not good enough to get in
   }
-  await db.lbUpsert(user.id, user.username, xp);
+  await db.lbUpsert(user.id, displayName(user, data), xp);
   await db.lbTrim(LIMIT);
 }
 
@@ -41,4 +47,51 @@ export async function board(user, data) {
   const mine = top.find((r) => r.me);
   const last = top[top.length - 1];
   return { top, me: { xp, rank: mine ? mine.rank : null, needed: mine || !last ? 0 : Math.max(1, last.xp + 1 - xp) } };
+}
+
+// ---------- weekly board ----------
+const HOUR = 3600000;
+const LAGOS = HOUR; // Lagos is UTC+1 all year
+/** The Monday (Lagos time) that starts the week containing `now`, as YYYY-MM-DD. */
+export function weekKey(now = Date.now()) {
+  const d = new Date(now + LAGOS);
+  const back = (d.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10);
+}
+/** Milliseconds until the next Monday 00:00 in Lagos. */
+export function weekResetIn(now = Date.now()) {
+  const start = Date.parse(weekKey(now) + 'T00:00:00Z') - LAGOS;
+  return start + 7 * 24 * HOUR - now;
+}
+export const WEEK_SEEDS = SEEDS.map(([n, x]) => [n, Math.max(10, Math.round(x / 2.5))]);
+
+async function ensureWeek(now) {
+  const wk = weekKey(now);
+  if ((await repo().wkCount(wk)) === 0) { await repo().wkPurge(wk); await repo().wkSeed(wk, WEEK_SEEDS); }
+  return wk;
+}
+
+/** Adds the XP a student just earned to this week's total. */
+export async function recordWeekly(user, gained, now = Date.now(), data = null) {
+  if (!(gained > 0)) return;
+  const wk = await ensureWeek(now);
+  await repo().wkAdd(user.id, displayName(user, data), wk, Math.round(gained));
+  await repo().wkTrimSeeds(wk, LIMIT);
+}
+
+export async function weekBoard(user, now = Date.now()) {
+  const wk = await ensureWeek(now);
+  const rows = await repo().wkTop(wk, LIMIT);
+  const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id }));
+  const mine = top.find((r) => r.me);
+  const xp = mine ? mine.xp : await repo().wkMine(user.id, wk);
+  const last = top[top.length - 1];
+  return { top, me: { xp, rank: mine ? mine.rank : null, needed: mine || !last ? 0 : Math.max(1, last.xp + 1 - xp) }, resetsInMs: weekResetIn(now) };
+}
+
+/** Keeps the boards in step when a student changes their profile name. */
+export async function renameEverywhere(user, data) {
+  const name = displayName(user, data);
+  await repo().lbRename(user.id, name);
+  await repo().wkRename(user.id, name);
 }

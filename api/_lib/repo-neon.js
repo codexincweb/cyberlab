@@ -80,6 +80,19 @@ export function createNeonRepo(url) {
     lbTrim: (limit) => sql`DELETE FROM leaderboard WHERE id NOT IN (SELECT id FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit})`,
     lbTop: (limit) => sql`SELECT user_id, username, xp FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
 
+    wkCount: async (week) => Number((await one(sql`SELECT count(*)::int AS n FROM weekly WHERE week = ${week}`)).n),
+    wkPurge: (week) => sql`DELETE FROM weekly WHERE week <> ${week}`,
+    wkSeed: async (week, seeds) => { for (let i = 0; i < seeds.length; i++) await sql`INSERT INTO weekly (id, user_id, username, week, xp, is_seed) VALUES (${'seed-' + i}, NULL, ${seeds[i][0]}, ${week}, ${seeds[i][1]}, true) ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, week = EXCLUDED.week, xp = EXCLUDED.xp, is_seed = true`; },
+    wkAdd: (userId, username, week, delta) => sql`
+      INSERT INTO weekly (id, user_id, username, week, xp, is_seed) VALUES (${'u:' + userId}, ${userId}, ${username}, ${week}, ${delta}, false)
+      ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, updated_at = now(),
+        xp = CASE WHEN weekly.week = EXCLUDED.week THEN weekly.xp + EXCLUDED.xp ELSE EXCLUDED.xp END, week = EXCLUDED.week`,
+    wkTrimSeeds: (week, limit) => sql`DELETE FROM weekly WHERE is_seed AND id NOT IN (SELECT id FROM weekly WHERE week = ${week} ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit})`,
+    wkTop: (week, limit) => sql`SELECT user_id, username, xp FROM weekly WHERE week = ${week} ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
+    wkMine: async (userId, week) => { const r = await one(sql`SELECT xp FROM weekly WHERE user_id = ${userId} AND week = ${week}`); return r ? r.xp : 0; },
+
+    lbRename: (userId, name) => sql`UPDATE leaderboard SET username = ${name} WHERE user_id = ${userId}`,
+    wkRename: (userId, name) => sql`UPDATE weekly SET username = ${name} WHERE user_id = ${userId}`,
     getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },
     putProgress: (userId, json) => sql`
       INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())

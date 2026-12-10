@@ -6,6 +6,8 @@ export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
   const lbM = new Map(); let tick = 0;
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
+  const wkM = new Map();
+  const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
@@ -51,6 +53,16 @@ export function createMemoryRepo() {
     lbUpsert: async (userId, username, xp) => { const k = 'u:' + userId; const o = lbM.get(k); lbM.set(k, { id: k, user_id: userId, username, xp: Math.max(o ? o.xp : 0, xp), is_seed: false, t: o ? o.t : ++tick + 1000 }); },
     lbTrim: async (limit) => { for (const r of lbSorted().slice(limit)) lbM.delete(r.id); },
     lbTop: async (limit) => lbSorted().slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
+    wkCount: async (week) => [...wkM.values()].filter((r) => r.week === week).length,
+    wkPurge: async (week) => { for (const [k, r] of wkM) if (r.week !== week) wkM.delete(k); },
+    wkSeed: async (week, seeds) => { seeds.forEach(([n, x], i) => wkM.set('seed-' + i, { id: 'seed-' + i, user_id: null, username: n, week, xp: x, is_seed: true, t: i })); },
+    wkAdd: async (userId, username, week, delta) => { const k = 'u:' + userId; const o = wkM.get(k); wkM.set(k, { id: k, user_id: userId, username, week, xp: o && o.week === week ? o.xp + delta : delta, is_seed: false, t: o ? o.t : ++tick + 1000 }); },
+    wkTrimSeeds: async (week, limit) => { const keep = new Set(wkSorted(week).slice(0, limit).map((r) => r.id)); for (const [k, r] of wkM) if (r.is_seed && !keep.has(k)) wkM.delete(k); },
+    wkTop: async (week, limit) => wkSorted(week).slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
+    wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
+    wkAll: () => [...wkM.values()],
+    lbRename: async (userId, name) => { const r = lbM.get('u:' + userId); if (r) r.username = name; },
+    wkRename: async (userId, name) => { const r = wkM.get('u:' + userId); if (r) r.username = name; },
     getProgress: async (id) => progress.get(id) || null,
     putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
   };
