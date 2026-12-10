@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v16` in this release, so use `cyberlab-v17` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v19` in this release, so use `cyberlab-v20` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 

@@ -28,7 +28,7 @@ async function track(req, res) {
   if (!/^[a-z0-9]{12,40}$/.test(vid)) return res.status(400).json({ error: 'invalid_input' });
   if ((await repo().rateHit(`trk:${clientIp(req)}`, 60)) > 90) return res.status(429).json({ error: 'too_many' });
   const user = await viewer(req);
-  await repo().track({ vid, userId: user ? user.id : null, path: b.view === false ? null : pageKey(b.path), day: dayOf(Date.now()) });
+  await repo().track({ vid, userId: user ? user.id : null, path: b.view === false || pageKey(b.path) === '/admin' ? null : pageKey(b.path), day: dayOf(Date.now()) });
   return res.status(200).json({ ok: true });
 }
 

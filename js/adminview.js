@@ -34,7 +34,7 @@ export function adminView(root) {
           tile('Registered', d.users.total, `${d.users.verified} verified`, 'data-registered'),
           tile('New today', d.users.today, `${d.users.d7} this week · ${d.users.d30} in 30 days`),
           tile('Visitors today', d.visitors.today, `${d.visitors.d7} this week`),
-          tile('Page views today', d.views.today, `${nf(d.views.d7)} this week · ${nf(d.views.d30)} in 30 days`, 'data-views'),
+          tile('Page views today', d.views.today, `${nf(d.views.d7)} this week · ${nf(d.views.d30)} in 30 days · refreshes not counted`, 'data-views'),
           tile('Active students (7d)', d.visitors.students7, 'signed in and used the app'),
           tile('Certificates earned', d.certificates, `${d.money.payers} paid · ${d.money.pending} claims waiting`)),
         h('div', { class: 'card stack' }, bars(d.views.daily, 'Page views, last 14 days'), bars(d.visitors.daily, 'Visitors, last 14 days'), bars(d.users.daily, 'New sign-ups, last 14 days')),

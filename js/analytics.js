@@ -13,11 +13,21 @@ const send = (view) => {
     body: JSON.stringify({ vid, view, path: (location.hash || '#/').slice(1) }),
   }).catch(() => {});
 };
+// A refresh must not count again: each page is counted once per browser session.
+const seen = new Set();
+try { JSON.parse(sessionStorage.getItem('cyberlab.seen') || '[]').forEach((x) => seen.add(x)); } catch { /* optional */ }
+function countable() {
+  const p = (location.hash || '#/').slice(1).split('?')[0];
+  if (/^\/admin/.test(p) || seen.has(p)) return false;
+  seen.add(p);
+  try { sessionStorage.setItem('cyberlab.seen', JSON.stringify([...seen].slice(-60))); } catch { /* optional */ }
+  return true;
+}
 let started = false;
 export function startAnalytics() {
   if (started) return; started = true;
-  send(true);
-  window.addEventListener('hashchange', () => send(true));
+  send(countable());
+  window.addEventListener('hashchange', () => send(countable()));
   setInterval(() => { if (document.visibilityState === 'visible') send(false); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') send(false); });
 }
