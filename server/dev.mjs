@@ -24,7 +24,7 @@ export function createServer({ deps } = {}) {
       if (url.pathname.startsWith('/api/')) {
         const parts = url.pathname.slice(5).split('/').filter(Boolean);
         let file; const query = Object.fromEntries(url.searchParams);
-        if (parts[0] === 'auth' && parts[1]) { file = 'api/auth/[action].js'; query.action = parts[1]; } else if (parts[0] === 'pay' && parts[1]) { file = 'api/pay/[action].js'; query.action = parts[1]; } else if (parts[0] === 'progress') file = 'api/progress.js';
+        if (parts[0] === 'auth' && parts[1]) { file = 'api/auth/[action].js'; query.action = parts[1]; } else if (parts[0] === 'pay' && parts[1]) { file = 'api/pay/[action].js'; query.action = parts[1]; } else if (parts[0] === 'progress') file = 'api/progress.js'; else if (parts[0] === 'leaderboard') file = 'api/leaderboard.js';
         if (!file) return res.status(404).json({ error: 'not_found' });
         let body = '';
         for await (const c of req) { body += c; if (body.length > 100000) return res.status(413).json({ error: 'too_large' }); }

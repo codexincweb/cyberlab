@@ -7,6 +7,7 @@ import { learnIndex, articleView } from './learn.js';
 import { certificateView } from './certview.js';
 import { payView } from './payview.js';
 import { adminView } from './adminview.js';
+import { leaderboardView } from './leaderboard.js';
 import { needsPay } from './auth/session.js';
 import { registerServiceWorker } from './pwa.js';
 import { APP } from './config.js';
@@ -54,7 +55,8 @@ function boot() {
     paintTabs(hash);
     let m;
     let title = APP.name;
-    if (hash === '#/admin') { adminView(root); title = `Admin · ${APP.name}`; }
+    if (hash === '#/leaderboard') { leaderboardView(root); title = `Leaderboard · ${APP.name}`; }
+    else if (hash === '#/admin') { adminView(root); title = `Admin · ${APP.name}`; }
     else if (hash === '#/pay') { if (labsDone() && needsPay()) payView(root); else location.hash = '#/certificate'; title = `Unlock · ${APP.name}`; }
     else if ((m = hash.match(/^#\/lab\/([a-z]+)$/))) {
       labView(root, m[1], cleanup);

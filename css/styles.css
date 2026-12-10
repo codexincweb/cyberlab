@@ -350,3 +350,10 @@ body.auth-mode .sitefoot{padding-bottom:20px}
 .sqlq{white-space:pre-wrap;word-break:break-word}
 .sqlin{background:rgba(255,80,80,.25);color:inherit;border-radius:3px;padding:0 2px}
 .detail b,.detail span{overflow-wrap:anywhere;min-width:0}
+
+.lbrow{display:flex;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+.lbrow:last-child{border-bottom:0}
+.lbrow.me{background:rgba(51,244,168,.1);border-radius:10px;border-bottom-color:transparent}
+.lbrank{width:30px;text-align:center;font:700 15px var(--mono,monospace);color:var(--dim,#7e918b)}
+.lbrank.top{color:#ffc857}
+.lbname{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;min-width:0}

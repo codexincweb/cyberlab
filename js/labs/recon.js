@@ -21,6 +21,7 @@ const SITE = {
   '/invoice?id=1042': { status: 200, view: ['Invoice #1042', 'Customer: You', 'Item: Notebook x2  ₦1,600', 'Status: Paid'], source: '' },
   '/invoice?id=1001': { status: 200, view: ['Invoice #1001', 'Customer: Dr. Halima Sani (CEO)', 'Item: Server hardware  ₦4,800,000', 'Internal reference: CYBERLAB{change_the_id_see_the_data}'], source: '' },
 };
+export const XP = { r1: 20, r2: 25, r3: 30, r4: 25, r5: 30 };
 const WORDLIST = ['admin', 'login', 'backup', 'uploads', 'images', 'test', 'old', 'dev', 'config', 'private', 'tmp', 'cgi-bin', 'products', 'contact', 'api', 'secret'];
 const KNOWN_DIRS = new Set(['/admin/', '/backup/', '/uploads/', '/images/']);
 

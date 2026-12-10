@@ -70,6 +70,16 @@ export function createNeonRepo(url) {
       WHERE p.status = 'pending' ORDER BY c.claimed_at ASC LIMIT 100`,
     deleteClaim: (txRef) => sql`DELETE FROM payment_claims WHERE tx_ref = ${txRef}`,
 
+    lbCount: async () => Number((await one(sql`SELECT count(*)::int AS n FROM leaderboard`)).n),
+    lbMin: async () => { const r = await one(sql`SELECT min(xp)::int AS m FROM leaderboard`); return r && r.m != null ? r.m : 0; },
+    lbHas: async (userId) => !!(await one(sql`SELECT 1 AS ok FROM leaderboard WHERE user_id = ${userId}`)),
+    lbSeed: async (seeds) => { for (let i = 0; i < seeds.length; i++) await sql`INSERT INTO leaderboard (id, user_id, username, xp, is_seed) VALUES (${'seed-' + i}, NULL, ${seeds[i][0]}, ${seeds[i][1]}, true) ON CONFLICT (id) DO NOTHING`; },
+    lbUpsert: (userId, username, xp) => sql`
+      INSERT INTO leaderboard (id, user_id, username, xp, is_seed) VALUES (${'u:' + userId}, ${userId}, ${username}, ${xp}, false)
+      ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, xp = GREATEST(leaderboard.xp, EXCLUDED.xp), updated_at = now()`,
+    lbTrim: (limit) => sql`DELETE FROM leaderboard WHERE id NOT IN (SELECT id FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit})`,
+    lbTop: (limit) => sql`SELECT user_id, username, xp FROM leaderboard ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
+
     getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },
     putProgress: (userId, json) => sql`
       INSERT INTO progress (user_id, data, updated_at) VALUES (${userId}, ${json}::jsonb, now())

@@ -108,6 +108,8 @@ export const adminApprove = (ref) => call('pay/approve', { method: 'POST', body:
 export const adminReject = (ref) => call('pay/reject', { method: 'POST', body: { tx_ref: ref } });
 
 // ---- progress: one private row per student in Neon ----
+export const leaderboard = () => call('leaderboard');
+
 export async function loadCloud() {
   const r = await call('progress');
   if (!r.data) return null;

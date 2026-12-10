@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v11` in this release, so use `cyberlab-v12` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v12` in this release, so use `cyberlab-v13` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -210,3 +210,6 @@ git push -u origin main
 ```
 
 Then in the repo go to Settings, Pages, deploy from the `main` branch root. If the repo already exists from v1, skip `git init` and `git remote add`, and just `git add .`, `git commit` and `git push`. Remember to keep the bumped `VERSION` in `sw.js`.
+
+## Leaderboard
+Students see the top 20 by XP (usernames only, no emails). Until real students fill it, made-up names keep it populated, and they are removed first as real students take their places. The table never holds more than 20 rows: when someone is pushed out, their leaderboard row is deleted automatically (their account, progress and certificate are not touched). Scores are capped on the server by the challenges a student's saved progress shows as solved, so an edited XP number cannot jump the queue. **Run the new `leaderboard` table from `db/schema.sql` in the Neon SQL Editor before using it.**

@@ -86,6 +86,9 @@ export function home(root, cleanup) {
     h('span', { class: 'chip good' }, 'New tip every 5 minutes', icon('chevron', 12))));
   if (!labsDone()) wrap.append(cc);
 
+  wrap.append(h('a', { class: 'card row between', href: '#/leaderboard', 'data-leaderboard': '', style: { textDecoration: 'none', color: 'inherit' } },
+    h('div', { class: 'row' }, h('div', { class: 'ico' }, icon('star', 22)), h('div', {}, h('b', {}, 'Leaderboard'), h('div', { class: 'small muted' }, 'See the top 20 students by XP'))),
+    icon('chevron', 18)));
   const grid = h('div', { class: 'labs' });
   for (const lab of LABS) {
     const n = store.solvedCount(lab.id);

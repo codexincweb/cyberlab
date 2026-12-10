@@ -22,6 +22,7 @@ const DB = {
   ],
   secrets: [{ label: 'vault', flag: 'CYBERLAB{union_pulls_data_from_other_tables}' }],
 };
+export const XP = { s1: 20, s2: 20, s3: 25, s4: 35, s5: 40, s6: 30 };
 const HIDDEN = DB.products.filter((p) => p.hidden).map((p) => p.name);
 const PASSWORDS = DB.users.map((u) => u.password);
 const FLAG = DB.secrets[0].flag;

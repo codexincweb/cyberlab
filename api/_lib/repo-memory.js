@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
+  const lbM = new Map(); let tick = 0;
+  const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
@@ -41,6 +43,14 @@ export function createMemoryRepo() {
     getClaim: async (ref) => (claimsM.get(ref) ? { ...claimsM.get(ref) } : null),
     listClaims: async () => [...claimsM.values()].filter((c) => repoPay.get(c.tx_ref)?.status === 'pending').map((c) => { const u = users.get(c.user_id); const p = repoPay.get(c.tx_ref); return { ...c, email: u.email, username: u.username, amount: p.amount, currency: p.currency }; }),
     deleteClaim: async (ref) => { claimsM.delete(ref); },
+    lbMap: null,
+    lbCount: async () => lbM.size,
+    lbMin: async () => (lbM.size ? Math.min(...[...lbM.values()].map((r) => r.xp)) : 0),
+    lbHas: async (userId) => lbM.has('u:' + userId),
+    lbSeed: async (seeds) => { seeds.forEach(([n, x], i) => { if (!lbM.has('seed-' + i)) lbM.set('seed-' + i, { id: 'seed-' + i, user_id: null, username: n, xp: x, is_seed: true, t: i }); }); },
+    lbUpsert: async (userId, username, xp) => { const k = 'u:' + userId; const o = lbM.get(k); lbM.set(k, { id: k, user_id: userId, username, xp: Math.max(o ? o.xp : 0, xp), is_seed: false, t: o ? o.t : ++tick + 1000 }); },
+    lbTrim: async (limit) => { for (const r of lbSorted().slice(limit)) lbM.delete(r.id); },
+    lbTop: async (limit) => lbSorted().slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
     getProgress: async (id) => progress.get(id) || null,
     putProgress: async (id, json) => { progress.set(id, JSON.parse(json)); },
   };

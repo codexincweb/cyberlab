@@ -2,6 +2,8 @@ import { repo } from './_lib/deps.js';
 import { sha256, parseCookies, COOKIE, sameOriginPost } from './_lib/security.js';
 import { sanitize } from '../js/store.js';
 import { isPaid } from './_lib/pay.js';
+import { recordScore } from './_lib/leaderboard.js';
+import { honestXp } from './_lib/xpcap.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -23,7 +25,11 @@ export default async function handler(req, res) {
       // Re-clean on the server so only known, bounded fields are ever stored.
       const clean = sanitize(parsed);
       if (!(await isPaid(user))) clean.cert = null; // a certificate is only stored once it is paid for
+      let prev = await repo().getProgress(user.id);
+      if (typeof prev === 'string') { try { prev = JSON.parse(prev); } catch { prev = null; } }
       await repo().putProgress(user.id, JSON.stringify(clean));
+      // Leaderboard is a bonus: a failure here must never lose the student's progress.
+      if (honestXp(clean) !== honestXp(prev)) { try { await recordScore(user, clean); } catch (e) { console.error('leaderboard update failed', e && e.message); } }
       return res.status(200).json({ ok: true });
     }
     res.setHeader('Allow', 'GET, PUT');

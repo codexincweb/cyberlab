@@ -63,3 +63,14 @@ CREATE TABLE IF NOT EXISTS payment_claims (
   note        text NOT NULL DEFAULT '',
   claimed_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- Leaderboard: never more than 20 rows. Rows of people pushed out of the top 20 are deleted automatically.
+CREATE TABLE IF NOT EXISTS leaderboard (
+  id         text PRIMARY KEY,
+  user_id    uuid UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  username   text NOT NULL,
+  xp         integer NOT NULL,
+  is_seed    boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS leaderboard_xp_idx ON leaderboard(xp DESC);
