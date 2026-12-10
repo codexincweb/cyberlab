@@ -1,7 +1,7 @@
 import { h, icon } from '../ui.js';
 import { store } from '../store.js';
 import { sha256 } from '../lib/sha256.js';
-import { parseInput, crack, countCandidates, MAX_CANDIDATES, matchMask } from '../lib/profiler.js';
+import { parseInput, crack, countCandidates, MAX_CANDIDATES, matchPositions } from '../lib/profiler.js';
 import { award, spendXp } from '../game.js';
 import { withLoader } from '../auth/loader.js';
 
@@ -43,6 +43,8 @@ function profileCard(p) {
     h('div', { class: 'stack small' }, p.posts.map((x) => h('div', { class: 'hint' }, x))));
 }
 
+const hintKey = (id) => 'cyberlab.ppa.hint.' + id;
+const hintUsed = (id) => { try { return sessionStorage.getItem(hintKey(id)) === '1'; } catch { return false; } };
 const loadMask = (id, len) => { try { const a = JSON.parse(sessionStorage.getItem('cyberlab.ppa.' + id) || '[]'); return Array.from({ length: len }, (_, i) => a[i] === true); } catch { return new Array(len).fill(false); } };
 const saveMask = (id, m) => { try { sessionStorage.setItem('cyberlab.ppa.' + id, JSON.stringify(m)); } catch { /* optional */ } };
 
@@ -71,27 +73,26 @@ export default {
       function crackedNow(msg) {
         const got = award('profiling', p.id, p.xp);
         started.delete(p.id);
-        try { sessionStorage.removeItem('cyberlab.ppa.' + p.id); } catch { /* optional */ }
+        try { sessionStorage.removeItem('cyberlab.ppa.' + p.id); sessionStorage.removeItem(hintKey(p.id)); } catch { /* optional */ }
         repaint(p.id, got ? `${msg} +${got} XP` : msg);
       }
       function reveal(text) {
-        const m = matchMask(p.password, text);
+        const m = matchPositions(p.password, text);
         let fresh = 0;
         m.forEach((v, k) => { if (v && !mask[k]) { mask[k] = true; fresh++; } });
         saveMask(p.id, mask); paint();
         return fresh;
       }
-      const guess = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Type a guess', 'aria-label': `Guess for ${p.name}` });
+      const guess = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Type a guess. Letters in the right place show up.', 'aria-label': `Guess for ${p.name}` });
       function tryGuess() {
         const g = guess.value;
         if (!g) return;
         if (g === p.password) { crackedNow(`You cracked ${p.name}'s password.`); return; }
         fb.hidden = false;
-        if (g.length < 4) { fb.className = 'feedback'; fb.textContent = 'Use at least 4 characters.'; return; }
         const fresh = reveal(g);
-        if (mask.every(Boolean)) { fb.className = 'feedback'; fb.textContent = 'Every character is showing, but the order or the capital letters are not right yet.'; return; }
+        if (mask.every(Boolean)) { fb.className = 'feedback'; fb.textContent = 'Every character is showing, but the capital letters are not right yet.'; return; }
         if (fresh) { fb.className = 'feedback good'; fb.textContent = `Part of it is right. ${mask.filter(Boolean).length} of ${mask.length} characters are showing.`; }
-        else { fb.className = 'feedback bad'; fb.textContent = 'Nothing new matched.'; }
+        else { fb.className = 'feedback bad'; fb.textContent = 'No new character is in the right place.'; }
       }
       guess.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryGuess(); });
 
@@ -112,16 +113,17 @@ export default {
         const r = await crack(hashOf(p), words, nums, (n) => { out.textContent = `Attacking… ${n.toLocaleString()} guesses`; });
         run.disabled = false;
         if (r.found) { out.textContent = `CRACKED after ${r.tried.toLocaleString()} guesses: ${r.found}`; crackedNow(`You cracked ${p.name}'s password from their public profile.`); }
-        else { [...words, ...nums].forEach((w) => reveal(w)); out.textContent = `Not found after ${r.tried.toLocaleString()} guesses.`; }
+        else { out.textContent = `Not found after ${r.tried.toLocaleString()} guesses.`; }
       });
 
-      const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'Reveal 3 characters (−5 XP)');
-      const syncHint = () => { hintBtn.hidden = mask.filter((x) => !x).length <= 2; };
+      const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'One hint: reveal 3 characters (−5 XP)');
+      const syncHint = () => { hintBtn.hidden = hintUsed(p.id) || mask.filter((x) => !x).length <= 2; };
       hintBtn.addEventListener('click', () => {
         const hidden = mask.map((v, k) => (v ? -1 : k)).filter((k) => k >= 0);
         const n = Math.min(3, hidden.length - 2);
-        if (n <= 0) { syncHint(); return; }
+        if (n <= 0 || hintUsed(p.id)) { syncHint(); return; }
         spendXp(5);
+        try { sessionStorage.setItem(hintKey(p.id), '1'); } catch { /* optional */ }
         for (let c = 0; c < n; c++) { const j = Math.floor(Math.random() * hidden.length); mask[hidden[j]] = true; hidden.splice(j, 1); }
         saveMask(p.id, mask); paint(); syncHint();
         fb.hidden = false; fb.className = 'feedback good'; fb.textContent = `${n} characters revealed. ${mask.filter(Boolean).length} of ${mask.length} showing.`;
@@ -137,7 +139,7 @@ export default {
           h('div', { class: 'row' }, h('div', { class: 'grow' }, guess), h('button', { class: 'btn primary', type: 'button', onClick: tryGuess }, icon('flag', 16), 'Try')),
           fb,
           h('details', {}, h('summary', { class: 'small' }, 'Wordlist attack'),
-            h('div', { class: 'stack', style: { marginTop: '8px' } }, h('div', { class: 'small muted' }, 'Stored hash (SHA-256):'), h('pre', { class: 'cipher mono' }, hashOf(p)), kw, info, run, out)),
+            h('div', { class: 'stack', style: { marginTop: '8px' } }, h('div', { class: 'small muted' }, 'How it works: you give the tool short pieces from the profile (3 letters of a name, a year, an initial). It joins them in many orders, with or without symbols, and checks each guess against the stored hash below. Example: pieces `abc 2020 xy` can become Abc2020, abc_2020xy, 2020!Abc and so on.'), h('div', { class: 'small muted' }, 'Stored hash (SHA-256):'), h('pre', { class: 'cipher mono' }, hashOf(p)), kw, info, run, out)),
           h('div', { class: 'row' }, hintBtn)));
     }
 

@@ -283,13 +283,14 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
 
 // ---- PPA lab: partial reveal ----
 {
-  const { matchMask, maskText } = await import('../js/lib/profiler.js');
+  const { matchMask, maskText, matchPositions } = await import('../js/lib/profiler.js');
   const pw = 'emma2006mincom';
   eq(maskText(pw, matchMask(pw, 'emma')), 'emma**********', 'a 4-character match shows in place');
   eq(maskText(pw, matchMask(pw, 'xx2006xx')), '****2006******', 'a correct word shows even when typed in the wrong place');
   eq(maskText(pw, matchMask(pw, 'min')), '**************', 'fewer than 4 characters reveal nothing');
   eq(maskText(pw, matchMask(pw, 'mincom')), '********mincom', 'longer runs reveal fully');
   eq(maskText(pw, matchMask(pw, 'EMMA')), 'emma**********', 'matching ignores capitals but shows the real ones');
+  eq(maskText('Bru2005', matchPositions('Bru2005', 'Brx2')), 'Br*2***', 'positional match shows only characters in the right place');
   eq(maskText('Bruno2005', matchMask('Bruno2005', 'zzzzzzzz')), '*********', 'no match shows nothing');
   const { PEOPLE: PP } = await import('../js/labs/profiling.js');
   const { parseInput: pi, crack: ck, countCandidates: cc, MAX_CANDIDATES: MC } = await import('../js/lib/profiler.js');

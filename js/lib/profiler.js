@@ -86,3 +86,9 @@ export function matchMask(password, guess, minRun = 4) {
   return out;
 }
 export const maskText = (password, mask) => Array.from(password).map((c, i) => (mask[i] ? c : '*')).join('');
+
+/** Positional match: every character you typed that is correct at its own place is flagged. */
+export function matchPositions(password, guess) {
+  const g = String(guess || '').toLowerCase(); const p = String(password).toLowerCase();
+  return Array.from(p, (c, i) => g[i] === c);
+}

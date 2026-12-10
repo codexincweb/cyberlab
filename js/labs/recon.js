@@ -121,6 +121,12 @@ export default {
     const sc = scanner(() => {}, (p) => br.go(p));
     root.append(h('div', { class: 'stack' },
       h('p', { class: 'muted' }, 'Recon means gathering information before anything else. Use the practice browser to visit pages, view their source and headers, then submit the flags you find.'),
+      h('details', { class: 'card stack', 'data-howto': '' }, h('summary', {}, h('b', {}, 'How this lab works (read first)')),
+        h('div', { class: 'stack small', style: { marginTop: '8px' } },
+          h('div', {}, '1. The box called "Practice target" is a pretend website that lives inside this page. Type a path such as /robots.txt in its address bar and press Go.'),
+          h('div', {}, '2. Use the Page, View source and Headers buttons to look at the same response in three ways.'),
+          h('div', {}, '3. Each challenge below hides a flag that looks like CYBERLAB{some_words}. Find it on the pretend site, copy it exactly, and paste it into that challenge.'),
+          h('div', {}, '4. Stuck? Open a challenge and use its hint. Each hint costs 5 XP.'))),
       br.el, sc, ...defs.map((d) => cards[d.id].el)));
   },
 };
