@@ -357,3 +357,14 @@ body.auth-mode .sitefoot{padding-bottom:20px}
 .lbrank{width:30px;text-align:center;font:700 15px var(--mono,monospace);color:var(--dim,#7e918b)}
 .lbrank.top{color:#ffc857}
 .lbname{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;min-width:0}
+
+.boot-logo{position:relative}
+.boot-ring{position:absolute;inset:-18px;border-radius:50%;border:3px solid transparent;border-top-color:#34f5a5;border-right-color:rgba(52,245,165,.35);animation:bootspin .9s linear infinite;pointer-events:none}
+.boot-ring.two{inset:-30px;border-top-color:transparent;border-bottom-color:#4aa8ff;border-left-color:rgba(74,168,255,.35);animation-duration:1.5s;animation-direction:reverse}
+@keyframes bootspin{to{transform:rotate(360deg)}}
+.ppa{transition:opacity .2s}
+.ppa.locked{opacity:.55}
+.mask{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:10px 0}
+.mask b{display:inline-flex;align-items:center;justify-content:center;width:26px;height:36px;border-radius:7px;border:1.5px solid rgba(255,255,255,.18);font:700 18px var(--mono,monospace);background:rgba(255,255,255,.04);color:var(--dim,#7e918b)}
+.mask b.on{border-color:#34f5a5;color:#34f5a5;background:rgba(52,245,165,.1);animation:rise .25s}
+.boot-logo:has(.boot-ring){margin-bottom:34px}

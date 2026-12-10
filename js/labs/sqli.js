@@ -155,9 +155,9 @@ export default {
     if (first >= 0) cards[defs[first].id].el.open = true;
 
     root.append(h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, 'Two fake apps run inside this page: a login form and a shop search. Their text goes straight into a SQL query, and the query is shown below so you can watch your input change it.'),
-      h('div', { class: 'card stack' }, h('div', { class: 'eyebrow' }, 'Fake app 1'), h('h2', {}, 'Login form'), login.el),
-      h('div', { class: 'card stack' }, h('div', { class: 'eyebrow' }, 'Fake app 2'), h('h2', {}, 'Product search'), search),
+      h('p', { class: 'muted' }, 'This lab has a login form and a shop search. What you type goes straight into a SQL query, and the query is shown so you can watch your input change it.'),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Login form'), login.el),
+      h('div', { class: 'card stack' }, h('h2', {}, 'Product search'), search),
       ...defs.map((d) => cards[d.id].el),
       h('p', { class: 'small dim' }, icon('shield', 14), ' For educational purposes only. Everything here runs inside this lab on made-up data. Never use these techniques on a real system.')));
   },

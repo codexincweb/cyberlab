@@ -133,7 +133,7 @@ Plus levels and ranks, 12 badges, a daily streak, and a downloadable completion 
 
 - **SQL Injection Lab**: a fake login and a fake shop search that run on a tiny in-page SQL engine (`js/lib/minisql.js`). Six challenges: admin bypass, always-true condition, hidden products, UNION to read users, UNION to read a secrets table, and switching to a parameterised query. 170 XP.
 - **Web Recon**: a made-up website with a practice browser (page, source, headers) and a directory scanner. Five flags: robots.txt, page source, forgotten backup, headers, IDOR. 130 XP.
-- **Profile Cracker**: five fictional people with public profiles. Students build a wordlist from the details (`js/lib/profiler.js`) and test it against a SHA-256 hash. 200 XP.
+- **PPA Lab (Profiling Password Attack)**: five fictional people, unlocked one after another. Each starts with their public profile and a "Crack this user's password" button, which opens the lab through a loading screen. The password shows as a hidden pattern; any run of 4+ correct characters in a guess appears in its place, and the student works out the rest. A wordlist attack (`js/lib/profiler.js`) against a SHA-256 hash is also available. 200 XP.
 
 ## What's new in v2
 

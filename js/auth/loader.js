@@ -6,15 +6,15 @@ let el = null;
  * Full-screen "secure channel" loading screen. Shows on every auth page change and every request,
  * for at least `min` ms so it never flashes.
  */
-export async function withLoader(lines, task = async () => {}, min = 900) {
+export async function withLoader(lines, task = async () => {}, min = 900, opts = {}) {
   hide();
   const steps = [].concat(lines);
   const log = h('div', { class: 'boot-log mono', 'aria-hidden': 'true' });
   const fill = h('i');
   el = h('div', { class: 'boot', role: 'status', 'aria-live': 'polite' },
     h('div', { class: 'boot-core' },
-      h('div', { class: 'boot-logo' }, icon('shield', 44)),
-      h('div', { class: 'boot-name mono' }, 'CYBERLAB'),
+      h('div', { class: 'boot-logo' }, icon('shield', 44), opts.spinner ? h('i', { class: 'boot-ring' }) : null, opts.spinner ? h('i', { class: 'boot-ring two' }) : null),
+      h('div', { class: 'boot-name mono' }, opts.name || 'CYBERLAB'),
       h('div', { class: 'boot-bar' }, fill),
       log,
       h('span', { class: 'sr-only' }, steps[steps.length - 1])));

@@ -1,8 +1,9 @@
 import { h, icon } from '../ui.js';
 import { store } from '../store.js';
 import { sha256 } from '../lib/sha256.js';
-import { parseInput, crack, countCandidates, MAX_CANDIDATES } from '../lib/profiler.js';
-import { challengeCard } from './challenge.js';
+import { parseInput, crack, countCandidates, MAX_CANDIDATES, matchMask } from '../lib/profiler.js';
+import { award } from '../game.js';
+import { withLoader } from '../auth/loader.js';
 
 // Everyone here is made up. The passwords are built from details in their public profiles.
 export const PEOPLE = [
@@ -47,23 +48,69 @@ function profileCard(p) {
     h('div', { class: 'stack small' }, p.posts.map((x) => h('div', { class: 'hint' }, x))));
 }
 
+const loadMask = (id, len) => { try { const a = JSON.parse(sessionStorage.getItem('cyberlab.ppa.' + id) || '[]'); return Array.from({ length: len }, (_, i) => a[i] === true); } catch { return new Array(len).fill(false); } };
+const saveMask = (id, m) => { try { sessionStorage.setItem('cyberlab.ppa.' + id, JSON.stringify(m)); } catch { /* optional */ } };
+
 export default {
   id: 'profiling',
-  title: 'Profile Cracker',
-  tagline: 'Study five made-up people and work out their passwords from what they share online.',
+  title: 'PPA Lab',
+  tagline: 'Profiling Password Attack: study a person, then work out their password.',
   icon: 'user',
   total: PEOPLE.length,
   render(root) {
-    const cards = [];
-    PEOPLE.forEach((p, i) => {
-      let ref = null;
-      const kw = h('textarea', { class: 'input', rows: '2', spellcheck: 'false', autocapitalize: 'none', placeholder: 'Keywords and numbers from the profile, separated by spaces (for example: name pet 1999)', 'aria-label': `Keywords for ${p.name}` });
-      const info = h('div', { class: 'small muted' }, 'Pick the words and numbers you think they used. The tool mixes them with capitals, symbols and endings.');
+    const list = h('div', { class: 'stack' });
+    const started = new Set();
+    const hintsUsed = {};
+
+    function header(p, i, chip) {
+      return h('div', { class: 'row between' },
+        h('div', { class: 'row' }, h('span', { class: 'chip' }, `#${i + 1}`), h('b', {}, p.name)),
+        chip);
+    }
+
+    function workspace(p, i, repaint) {
+      const mask = loadMask(p.id, p.password.length);
+      const grid = h('div', { class: 'mask', 'aria-label': 'Password pattern' });
+      const fb = h('div', { class: 'feedback', hidden: true });
+      const hintBox = h('div', { class: 'stack' });
+      const paint = () => grid.replaceChildren(...Array.from(p.password).map((c, k) => h('b', { class: mask[k] ? 'on' : '' }, mask[k] ? c : '*')));
+      paint();
+      function crackedNow(msg) {
+        const reward = Math.max(5, p.xp - 5 * (hintsUsed[p.id] || 0));
+        const got = award('profiling', p.id, reward);
+        started.delete(p.id);
+        try { sessionStorage.removeItem('cyberlab.ppa.' + p.id); } catch { /* optional */ }
+        repaint(p.id, got ? `${msg} +${got} XP` : msg);
+      }
+      function reveal(text) {
+        const m = matchMask(p.password, text);
+        let fresh = 0;
+        m.forEach((v, k) => { if (v && !mask[k]) { mask[k] = true; fresh++; } });
+        saveMask(p.id, mask); paint();
+        return fresh;
+      }
+      const guess = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'Type a guess', 'aria-label': `Guess for ${p.name}` });
+      function tryGuess() {
+        const g = guess.value;
+        if (!g) return;
+        if (g === p.password) { crackedNow(`You cracked ${p.name}'s password.`); return; }
+        fb.hidden = false;
+        if (g.length < 4) { fb.className = 'feedback'; fb.textContent = 'Use at least 4 characters.'; return; }
+        const fresh = reveal(g);
+        if (mask.every(Boolean)) { fb.className = 'feedback'; fb.textContent = 'Every character is showing, but the order or the capital letters are not right yet.'; return; }
+        if (fresh) { fb.className = 'feedback good'; fb.textContent = `Part of it is right. ${mask.filter(Boolean).length} of ${mask.length} characters are showing.`; }
+        else { fb.className = 'feedback bad'; fb.textContent = 'Nothing new matched.'; }
+      }
+      guess.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryGuess(); });
+
+      // wordlist attack
+      const kw = h('textarea', { class: 'input', rows: '2', spellcheck: 'false', autocapitalize: 'none', placeholder: 'Words and numbers from the profile, separated by spaces', 'aria-label': `Keywords for ${p.name}` });
+      const info = h('div', { class: 'small muted' });
       const out = h('pre', { class: 'cipher', hidden: true });
       const run = h('button', { class: 'btn primary', type: 'button' }, icon('radar', 16), 'Build wordlist and attack');
       kw.addEventListener('input', () => {
         const { words, nums } = parseInput(kw.value);
-        info.textContent = words.length || nums.length ? `${words.length} word(s), ${nums.length} number(s) → about ${Math.min(countCandidates(words, nums), MAX_CANDIDATES).toLocaleString()} guesses.` : 'Pick the words and numbers you think they used. The tool mixes them with capitals, symbols and endings.';
+        info.textContent = words.length || nums.length ? `${words.length} word(s), ${nums.length} number(s) → about ${Math.min(countCandidates(words, nums), MAX_CANDIDATES).toLocaleString()} guesses.` : '';
       });
       run.addEventListener('click', async () => {
         const { words, nums } = parseInput(kw.value);
@@ -72,23 +119,70 @@ export default {
         run.disabled = true; out.textContent = 'Attacking…';
         const r = await crack(hashOf(p), words, nums, (n) => { out.textContent = `Attacking… ${n.toLocaleString()} guesses`; });
         run.disabled = false;
-        if (r.found) { out.textContent = `CRACKED after ${r.tried.toLocaleString()} guesses: ${r.found}`; ref.markSolved(`You cracked ${p.name}'s password from their public profile.`); }
-        else out.textContent = `Not found after ${r.tried.toLocaleString()} guesses. Read the profile again for other words or numbers.`;
+        if (r.found) { out.textContent = `CRACKED after ${r.tried.toLocaleString()} guesses: ${r.found}`; crackedNow(`You cracked ${p.name}'s password from their public profile.`); }
+        else { [...words, ...nums].forEach((w) => reveal(w)); out.textContent = `Not found after ${r.tried.toLocaleString()} guesses.`; }
       });
-      const body = h('div', { class: 'stack' },
+
+      const hintBtn = h('button', { class: 'btn small ghost', type: 'button' }, 'Need a hint? (−5 XP each)');
+      hintBtn.addEventListener('click', () => {
+        const n = hintsUsed[p.id] || 0;
+        if (n >= p.hints.length) return;
+        hintBox.append(h('div', { class: 'hint' }, p.hints[n])); hintsUsed[p.id] = n + 1;
+        if (n + 1 >= p.hints.length) hintBtn.hidden = true;
+      });
+
+      return h('div', { class: 'stack' },
         profileCard(p),
         h('div', { class: 'card stack' },
-          h('div', { class: 'eyebrow' }, 'Target'), h('div', { class: 'small muted' }, 'Stored password hash (SHA-256):'),
-          h('pre', { class: 'cipher mono' }, hashOf(p)),
-          kw, info, run, out,
-          h('div', { class: 'small muted' }, 'Or type your best guess in the box below and press Submit.')));
-      ref = challengeCard({ lab: 'profiling', id: p.id, n: i + 1, title: p.name, level: p.level, tone: p.tone, xp: p.xp, story: 'Read what they share, then find their password.', hints: p.hints, learn: p.lesson, body, placeholder: 'Their password', hintCost: 5, check: (g) => g === p.password, wrongText: 'Wrong password. Look again at the profile: names, dates, places and numbers.' });
-      cards.push(ref);
-    });
-    const first = PEOPLE.findIndex((p) => !store.isSolved('profiling', p.id));
-    if (first >= 0) cards[first].el.open = true;
+          h('div', { class: 'eyebrow' }, 'Target password'),
+          grid,
+          h('div', { class: 'small muted', style: { textAlign: 'center' } }, `${p.password.length} characters`),
+          h('div', { class: 'row' }, h('div', { class: 'grow' }, guess), h('button', { class: 'btn primary', type: 'button', onClick: tryGuess }, icon('flag', 16), 'Try')),
+          fb,
+          h('details', {}, h('summary', { class: 'small' }, 'Wordlist attack'),
+            h('div', { class: 'stack', style: { marginTop: '8px' } }, h('div', { class: 'small muted' }, 'Stored hash (SHA-256):'), h('pre', { class: 'cipher mono' }, hashOf(p)), kw, info, run, out)),
+          h('div', { class: 'row' }, hintBtn), hintBox));
+    }
+
+    function paint(justSolved, msg) {
+      const cards = PEOPLE.map((p, i) => {
+        const done = store.isSolved('profiling', p.id);
+        const prevDone = i === 0 || store.isSolved('profiling', PEOPLE[i - 1].id);
+        const repaint = (id, m) => paint(id, m);
+        if (done) {
+          return h('div', { class: 'card stack ppa solved', 'data-person': p.id },
+            header(p, i, h('span', { class: 'chip good' }, icon('check', 12), 'cracked')),
+            h('div', { class: 'mask' }, ...Array.from(p.password).map((c) => h('b', { class: 'on' }, c))),
+            justSolved === p.id ? h('div', { class: 'feedback good' }, msg) : null,
+            h('div', { class: 'feedback good' }, h('strong', {}, 'Why it worked. '), p.lesson),
+            justSolved === p.id && i + 1 < PEOPLE.length ? h('div', { class: 'feedback' }, `${PEOPLE[i + 1].name} is now unlocked.`) : null);
+        }
+        if (!prevDone) {
+          return h('div', { class: 'card stack ppa locked', 'data-person': p.id },
+            header(p, i, h('span', { class: 'chip' }, icon('lockclosed', 12), 'Locked')),
+            h('p', { class: 'small muted' }, `Crack ${PEOPLE[i - 1].name}'s password to unlock this profile.`));
+        }
+        if (started.has(p.id)) {
+          return h('div', { class: 'card stack ppa', 'data-person': p.id, 'data-open': '1' },
+            header(p, i, h('span', { class: `chip ${p.tone}` }, p.level)), workspace(p, i, repaint));
+        }
+        const go = h('button', { class: 'btn primary block', type: 'button', 'data-start': p.id }, icon('radar', 16), "Crack this user's password");
+        go.addEventListener('click', async () => {
+          go.disabled = true;
+          await withLoader(['Loading profiling lab...', 'Collecting public information...', 'Preparing the attack console...'], async () => {}, 1500, { spinner: true, name: 'PPA LAB' });
+          started.add(p.id); paint();
+        });
+        return h('div', { class: 'card stack ppa', 'data-person': p.id },
+          header(p, i, h('span', { class: `chip ${p.tone}` }, p.level)), profileCard(p), go);
+      });
+      list.replaceChildren(...cards);
+      const focus = justSolved ? PEOPLE.findIndex((x) => x.id === justSolved) : -1;
+      if (focus >= 0 && list.children[Math.min(focus + 1, PEOPLE.length - 1)]) list.children[Math.min(focus + 1, PEOPLE.length - 1)].scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+
+    paint();
     root.append(h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, 'This is how real attackers profile a target: they read public profiles, collect names, dates and numbers, build a custom wordlist and test it against a stolen hash. Every person here is fictional.'),
-      ...cards.map((c) => c.el)));
+      h('p', { class: 'muted' }, 'Real attackers study what a person shares online, then build guesses from it. Open each profile, read it, and work out the password. Every person here is fictional.'),
+      list));
   },
 };

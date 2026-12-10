@@ -48,3 +48,16 @@ export async function crack(hash, words, nums, onProgress) {
   return { found: null, tried, ms: Date.now() - t0 };
 }
 export const countCandidates = (words, nums) => { let n = 0; for (const _ of candidates(words, nums)) n++; return n; };
+
+/** Which positions of the password are given away by a guess: any run of 4+ characters that really appears in it. */
+export function matchMask(password, guess, minRun = 4) {
+  const pw = String(password).toLowerCase(); const g = String(guess).toLowerCase();
+  const out = new Array(pw.length).fill(false);
+  for (let a = 0; a < pw.length; a++) for (let b = 0; b < g.length; b++) {
+    let k = 0;
+    while (a + k < pw.length && b + k < g.length && pw[a + k] === g[b + k]) k++;
+    if (k >= minRun) for (let i = 0; i < k; i++) out[a + i] = true;
+  }
+  return out;
+}
+export const maskText = (password, mask) => Array.from(password).map((c, i) => (mask[i] ? c : '*')).join('');

@@ -278,5 +278,17 @@ eq(messages('Zed').length, 5, 'five onboarding messages'); ok(messages('Zed')[0]
   ok(SEEDS[0][1] <= 250 && SEEDS.every(([, x], i) => i === 0 || x < SEEDS[i - 1][1]), 'generic names stay within reach (top is 250 XP)');
 }
 
+// ---- PPA lab: partial reveal ----
+{
+  const { matchMask, maskText } = await import('../js/lib/profiler.js');
+  const pw = 'emma2006mincom';
+  eq(maskText(pw, matchMask(pw, 'emma')), 'emma**********', 'a 4-character match shows in place');
+  eq(maskText(pw, matchMask(pw, 'xx2006xx')), '****2006******', 'a correct word shows even when typed in the wrong place');
+  eq(maskText(pw, matchMask(pw, 'min')), '**************', 'fewer than 4 characters reveal nothing');
+  eq(maskText(pw, matchMask(pw, 'mincom')), '********mincom', 'longer runs reveal fully');
+  eq(maskText(pw, matchMask(pw, 'EMMA')), 'emma**********', 'matching ignores capitals but shows the real ones');
+  eq(maskText('Bruno2005', matchMask('Bruno2005', 'zzzzzzzz')), '*********', 'no match shows nothing');
+}
+
 console.log(fail ? `\n${fail} FAILED` : '\nall logic tests passed');
 process.exit(fail ? 1 : 0);
