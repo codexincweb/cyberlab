@@ -45,6 +45,7 @@ export function adminView(root) {
             h('div', { class: 'abar-h' }, h('i', { style: { width: `${Math.round((l.started / maxStart) * 100)}%` } })))),
           d.sampled ? h('p', { class: 'small dim' }, 'Lab numbers use the first 5,000 students.') : null),
         h('div', { class: 'card stack', 'data-deletions': '' }, h('b', {}, `Deleted accounts: ${d.deletions.total}`),
+          Object.entries(d.deletions.recent.reduce((m, x) => { const k = x.reason.split(':')[0]; m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => h('div', { class: 'row between small' }, h('span', {}, k), h('b', {}, String(n)))),
           d.deletions.recent.length ? d.deletions.recent.map((x) => h('div', { class: 'detail' }, h('div', { class: 'small dim' }, new Date(x.at).toLocaleDateString('en-GB')), h('div', {}, x.reason))) : h('p', { class: 'small muted' }, 'No one has deleted an account yet.')),
         h('p', { class: 'small dim' }, 'Visitors are counted with a random anonymous id kept in the browser. No names or emails are stored in these numbers. Online means active in the last 5 minutes.'));
     } catch (e) { statsBox.replaceChildren(h('div', { class: 'auth-err on' }, be.friendlyError(e) || 'Could not load analytics.')); }

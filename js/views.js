@@ -6,8 +6,8 @@ import { APP } from './config.js';
 import { CATEGORIES, ROTATE_MS, listFor, tipAt, slotOf, msToNext, tipShareText, drawTipCard } from './tips.js';
 import { labsDone } from './game.js';
 import { certPreview } from './certpreview.js';
-import { account, onSync, signOut, needsPay, deleteAccount } from './auth/session.js';
-import { deleteCommand } from './auth/policy.js';
+import { account, onSync, signOut, needsPay } from './auth/session.js';
+import { withLoader } from './auth/loader.js';
 import { money } from './payview.js';
 import * as be from './auth/backend.js';
 import { canInstall, install, isIOS, isStandalone } from './pwa.js';
@@ -239,30 +239,16 @@ function accountCard() {
     h('button', { class: 'btn small danger', type: 'button', onClick: () => signOut() }, 'Sign out'));
 }
 
-/** The delete-account card. Built once per visit so what the student types survives screen refreshes. */
+/** A single button. The real work happens on the deletion dashboard (#/delete). */
 function dangerCard() {
   const { user } = account();
   if (!user || !user.email || user.admin) return null;
-  const cmd = deleteCommand(user.email);
-  const reason = h('textarea', { class: 'input', rows: '3', maxlength: '500', placeholder: 'Why do you want to delete your account? (required)', 'aria-label': 'Reason for deleting', 'data-del-reason': '' });
-  const typed = h('input', { class: 'input mono', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'Type the command above to confirm', 'aria-label': 'Type the delete command', 'data-del-confirm': '' });
-  const btn = h('button', { class: 'btn danger', type: 'button', disabled: true, 'data-del-go': '' }, icon('trash', 18), 'Delete my account forever');
-  const err = h('div', { class: 'auth-err', role: 'alert' });
-  const ready = () => reason.value.trim().length >= 3 && typed.value.trim() === cmd;
-  const check = () => { btn.disabled = !ready(); };
-  reason.addEventListener('input', check); typed.addEventListener('input', check);
+  const btn = h('button', { class: 'btn danger', type: 'button', 'data-del-open': '' }, icon('trash', 18), 'Delete account');
   btn.addEventListener('click', async () => {
-    if (!ready()) return;
-    btn.disabled = true; err.classList.remove('on');
-    try { await deleteAccount(reason.value.trim(), typed.value.trim()); }
-    catch (e) { err.textContent = 'Could not delete the account right now. Check your connection and try again.'; err.classList.add('on'); check(); }
+    await withLoader(['Opening the deletion dashboard...', 'Checking your account...'], async () => {}, 1100, { spinner: true, name: 'ACCOUNT' });
+    location.hash = '#/delete';
   });
-  return h('div', { class: 'card stack danger-zone', 'data-danger': '' },
-    h('b', {}, 'Delete account'),
-    h('p', { class: 'small muted' }, 'This permanently deletes your account, progress, badges, certificate and leaderboard spot. It cannot be undone.'),
-    h('div', { class: 'small muted' }, 'To confirm, type this command exactly:'),
-    h('code', { class: 'delcmd mono', 'data-del-cmd': '' }, cmd),
-    reason, typed, err, btn);
+  return h('div', { class: 'card stack danger-zone', 'data-danger': '' }, btn);
 }
 
 export function profileView(root, cleanup) {

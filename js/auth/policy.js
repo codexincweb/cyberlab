@@ -50,3 +50,23 @@ export function clearFails() { write({ n: 0, until: 0 }); }
 
 /** The line a student must type to confirm deleting their account. The server builds the same text. */
 export const deleteCommand = (email) => `DELETE FROM users WHERE email = '${String(email || '').replace(/'/g, "''")}';`;
+
+/** The reasons a student can pick when deleting their account. "Others" needs a short note. */
+export const DELETE_REASONS = [
+  'I no longer need it',
+  'I finished the challenges I wanted',
+  'It was too difficult',
+  'It was too easy',
+  'It was not what I expected',
+  'I have privacy concerns',
+  'It had bugs or was slow',
+  'I made another account',
+  'Others',
+];
+/** Turns a choice (and the note for "Others") into the text we keep, or null if it is not valid. */
+export function deleteReasonText(choice, note) {
+  if (!DELETE_REASONS.includes(choice)) return null;
+  if (choice !== 'Others') return choice;
+  const n = String(note || '').trim().slice(0, 300);
+  return n.length >= 3 ? `Others: ${n}` : null;
+}

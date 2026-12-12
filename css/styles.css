@@ -411,3 +411,9 @@ body.info-open{overflow:hidden}
 
 .partners{display:grid;gap:10px}
 .partner{display:grid;gap:2px;padding:14px 16px;border-radius:14px;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.06)}
+
+.reasons{display:grid;gap:8px}
+.reason{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);cursor:pointer}
+.reason:has(input:checked){border-color:#22d3ee;background:rgba(34,211,238,.08)}
+.reason input{accent-color:#22d3ee;width:18px;height:18px}
+.danger-text{color:#fca5a5}

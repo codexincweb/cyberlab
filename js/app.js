@@ -14,6 +14,7 @@ import { APP } from './config.js';
 import { startSession } from './auth/session.js';
 import { startAnalytics } from './analytics.js';
 import { startInfo } from './info.js';
+import { deleteView } from './deleteview.js';
 
 registerLabs(LABS);
 
@@ -58,6 +59,7 @@ function boot() {
     let m;
     let title = APP.name;
     if (hash === '#/leaderboard') { leaderboardView(root); title = `Leaderboard · ${APP.name}`; }
+    else if (hash === '#/delete') { deleteView(root); title = `Delete account · ${APP.name}`; }
     else if (hash === '#/admin') { adminView(root); title = `Admin · ${APP.name}`; }
     else if (hash === '#/pay') { if (labsDone() && needsPay()) payView(root); else location.hash = '#/certificate'; title = `Unlock · ${APP.name}`; }
     else if ((m = hash.match(/^#\/lab\/([a-z]+)$/))) {

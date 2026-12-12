@@ -93,7 +93,7 @@ export async function signUpEmail(email, password, username) { await call('auth/
 export async function resendVerification(email) { await call('auth/resend', { method: 'POST', body: { email } }); }
 export async function sendReset(email) { await call('auth/forgot', { method: 'POST', body: { email } }); }
 export async function resetPassword(token, password) { await call('auth/reset', { method: 'POST', body: { token, password } }); }
-export async function deleteAccount(reason, confirm) { return call('auth/delete', { method: 'POST', body: { reason, confirm } }); }
+export async function deleteAccount(reason, note, confirm) { return call('auth/delete', { method: 'POST', body: { reason, note, confirm } }); }
 export async function signOutUser() { await call('auth/logout', { method: 'POST' }); }
 
 // ---- payments (Flutterwave). The server decides the price and whether a payment really succeeded. ----
