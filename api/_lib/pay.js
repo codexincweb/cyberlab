@@ -3,8 +3,9 @@ import { repo } from './deps.js';
 // Two ways to be paid. Flutterwave wins if its key is set; otherwise manual bank transfer if a bank account is set.
 export const flwOn = () => !!process.env.FLW_SECRET_KEY;
 export const manualOn = () => !flwOn() && !!process.env.BANK_ACCOUNT_NUMBER;
-export const paymentsOn = () => flwOn() || manualOn();
-export const payMode = () => (flwOn() ? 'flutterwave' : manualOn() ? 'manual' : null);
+// Payments are OFF unless PAYMENTS_ENABLED=true is set. Bank or Flutterwave details alone do not turn them on.
+export const paymentsOn = () => process.env.PAYMENTS_ENABLED === 'true' && (flwOn() || manualOn());
+export const payMode = () => (!paymentsOn() ? null : flwOn() ? 'flutterwave' : 'manual');
 export const CURRENCY = 'NGN';
 export function price() {
   const n = Number.parseInt(process.env.PRICE_NGN || '1000', 10);

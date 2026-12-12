@@ -2,7 +2,7 @@
 // straight away (their account, progress and certificate are NOT touched). Until real students fill it,
 // made-up names keep it looking alive; they are removed first whenever a real student takes their place.
 import { repo } from './deps.js';
-import { honestXp } from './xpcap.js';
+import { honestXp, completedAll } from './xpcap.js';
 
 export const LIMIT = 20;      // weekly board
 export const ALL_LIMIT = 5;   // all-time board
@@ -99,4 +99,24 @@ export async function renameEverywhere(user, data) {
   const name = displayName(user, data);
   await repo().lbRename(user.id, name);
   await repo().wkRename(user.id, name);
+  await repo().hallRename(user.id, name);
+}
+
+// ---------- Hall of Fame ----------
+/**
+ * A student who solved every challenge leaves both boards so others can catch up, and joins the Hall of Fame
+ * once their certificate is made. Returns true when the student has finished everything.
+ */
+export async function settleHall(user, data) {
+  if (!completedAll(data)) return false;
+  await repo().lbDelete(user.id);
+  await repo().wkDelete(user.id);
+  if (data && data.cert) await repo().hallUpsert(user.id, displayName(user, data), honestXp(data));
+  return true;
+}
+
+export async function hallBoard(user, data) {
+  const rows = await repo().hallList(200);
+  const list = rows.map((r, i) => ({ n: i + 1, name: r.username, at: r.certified_at, me: r.user_id === user.id }));
+  return { list, count: await repo().hallCount(), me: { done: completedAll(data), certified: list.some((r) => r.me) } };
 }

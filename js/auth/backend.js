@@ -109,7 +109,7 @@ export const adminApprove = (ref) => call('pay/approve', { method: 'POST', body:
 export const adminReject = (ref) => call('pay/reject', { method: 'POST', body: { tx_ref: ref } });
 
 // ---- progress: one private row per student in Neon ----
-export const leaderboard = (range = 'all') => call(`leaderboard?range=${range === 'week' ? 'week' : 'all'}`);
+export const leaderboard = (range = 'all') => call(`leaderboard?range=${['week', 'hall'].includes(range) ? range : 'all'}`);
 
 export async function loadCloud() {
   const r = await call('progress');

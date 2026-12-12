@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you change any file so phones fetch the update.
-const VERSION = 'cyberlab-v19';
+const VERSION = 'cyberlab-v22';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',

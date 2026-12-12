@@ -6,7 +6,7 @@ export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
   const lbM = new Map(); let tick = 0;
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
-  const wkM = new Map();
+  const wkM = new Map(); const hallM = new Map();
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
@@ -62,6 +62,12 @@ export function createMemoryRepo() {
     wkTop: async (week, limit) => wkSorted(week).slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
     wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
     wkAll: () => [...wkM.values()],
+    lbDelete: async (userId) => { lbM.delete('u:' + userId); },
+    wkDelete: async (userId) => { wkM.delete('u:' + userId); },
+    hallUpsert: async (userId, username, xp) => { const o = hallM.get(userId); hallM.set(userId, { user_id: userId, username, xp, certified_at: o ? o.certified_at : new Date().toISOString() }); },
+    hallList: async (limit) => [...hallM.values()].sort((a, b) => a.certified_at.localeCompare(b.certified_at)).slice(0, limit),
+    hallCount: async () => hallM.size,
+    hallRename: async (userId, name) => { const r = hallM.get(userId); if (r) r.username = name; },
     lbRename: async (userId, name) => { const r = lbM.get('u:' + userId); if (r) r.username = name; },
     wkRename: async (userId, name) => { const r = wkM.get('u:' + userId); if (r) r.username = name; },
     getProgress: async (id) => progress.get(id) || null,

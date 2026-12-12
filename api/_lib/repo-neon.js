@@ -91,6 +91,13 @@ export function createNeonRepo(url) {
     wkTop: (week, limit) => sql`SELECT user_id, username, xp FROM weekly WHERE week = ${week} ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
     wkMine: async (userId, week) => { const r = await one(sql`SELECT xp FROM weekly WHERE user_id = ${userId} AND week = ${week}`); return r ? r.xp : 0; },
 
+    lbDelete: (userId) => sql`DELETE FROM leaderboard WHERE user_id = ${userId}`,
+    wkDelete: (userId) => sql`DELETE FROM weekly WHERE user_id = ${userId}`,
+    hallUpsert: (userId, username, xp) => sql`INSERT INTO hall (user_id, username, xp) VALUES (${userId}, ${username}, ${xp})
+      ON CONFLICT (user_id) DO UPDATE SET username = EXCLUDED.username, xp = EXCLUDED.xp`,
+    hallList: async (limit) => (await sql`SELECT user_id, username, xp, certified_at FROM hall ORDER BY certified_at ASC LIMIT ${limit}`).map((r) => ({ ...r, certified_at: new Date(r.certified_at).toISOString() })),
+    hallCount: async () => (await sql`SELECT count(*)::int AS n FROM hall`)[0].n,
+    hallRename: (userId, name) => sql`UPDATE hall SET username = ${name} WHERE user_id = ${userId}`,
     lbRename: (userId, name) => sql`UPDATE leaderboard SET username = ${name} WHERE user_id = ${userId}`,
     wkRename: (userId, name) => sql`UPDATE weekly SET username = ${name} WHERE user_id = ${userId}`,
     getProgress: async (userId) => { const r = await one(sql`SELECT data FROM progress WHERE user_id = ${userId}`); return r ? r.data : null; },

@@ -257,7 +257,7 @@ export function profileView(root, cleanup) {
           nameIn,
           h('button', { class: 'btn', type: 'button', onClick: () => { store.setName(nameIn.value.trim()); toast('Saved', 'ok'); } }, 'Save')),
         h('button', { class: 'btn', type: 'button', onClick: () => shareText(`I'm a Level ${lv.level} ${lv.rank} on ${APP.name} with ${lv.xp} XP. ${APP.hashtag}`, APP.name) }, icon('share', 18), 'Share my rank')),
-      accountCard(),
+      ...[accountCard()].filter(Boolean),
       certCard(true),
       h('h2', {}, 'Badges'),
       h('div', { class: 'badges' }, BADGES.map((b) => h('div', { class: `badge ${s.badges[b.id] ? 'on' : 'off'}` }, h('div', { class: 'ico' }, icon(b.icon, 22)), h('b', {}, b.name), h('span', {}, b.desc)))),

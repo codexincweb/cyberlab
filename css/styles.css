@@ -382,3 +382,8 @@ body.auth-mode .sitefoot{padding-bottom:20px}
 .avatar-lg{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#22d3ee,#6366f1);display:grid;place-items:center;font-weight:800;font-size:22px;color:#04101a;flex:none}
 .access-alert{border-width:2px;animation:alertpulse 1.2s ease-out 1}
 @keyframes alertpulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.7)}100%{box-shadow:0 0 0 18px rgba(248,113,113,0)}}
+
+.crest{display:block;text-align:center;filter:drop-shadow(0 6px 24px rgba(250,204,21,.35))}
+.hallhead{text-align:center;border-color:rgba(250,204,21,.5);background:linear-gradient(180deg,rgba(250,204,21,.08),transparent)}
+.hallhead .eyebrow{color:#facc15;letter-spacing:4px}
+.hallrow .lbrank{color:#facc15}

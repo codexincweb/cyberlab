@@ -37,3 +37,12 @@ const num = (v) => Math.max(0, Number(v) || 0);
 export const honestGross = (data) => Math.min(num(data && data.xp) + num(data && data.spent), xpCap(data));
 /** XP the student has right now: honest earnings minus what they spent on hints. */
 export const honestXp = (data) => Math.max(0, honestGross(data) - num(data && data.spent));
+
+/** True when every challenge of every lab (Learn is not a lab) is solved in this progress data. */
+export function completedAll(data) {
+  const labs = (data && data.labs) || {};
+  return Object.entries(CATALOG).filter(([id]) => id !== 'learn').every(([id, items]) => {
+    const solved = (labs[id] && labs[id].solved) || {};
+    return Object.keys(items).every((k) => solved[k]);
+  });
+}

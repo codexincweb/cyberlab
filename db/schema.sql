@@ -106,3 +106,11 @@ CREATE TABLE IF NOT EXISTS daily_visitors (
   user_id uuid,
   PRIMARY KEY (day, vid)
 );
+
+-- Hall of Fame: students who solved every challenge and made their certificate. They leave the leaderboards.
+CREATE TABLE IF NOT EXISTS hall (
+  user_id      uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  username     text NOT NULL,
+  xp           integer NOT NULL DEFAULT 0,
+  certified_at timestamptz NOT NULL DEFAULT now()
+);

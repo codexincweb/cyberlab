@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v19` in this release, so use `cyberlab-v20` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v22` in this release, so use `cyberlab-v23` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -232,3 +232,10 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 ## v15: analytics
 - New table set (run `db/schema.sql` once in Neon): `presence`, `daily_views`, `daily_visitors`. They hold only a random anonymous id and page names, and old rows delete themselves.
 - Admin dashboard now shows: online now, registered, new sign-ups, visitors, page views, active students, certificates, top pages, 14-day charts and lab start/finish counts.
+
+## v19: free certificate
+- The certificate is free. Payments are off unless the environment variable `PAYMENTS_ENABLED=true` is set. Bank or Flutterwave details alone no longer turn them on, so you can leave those variables in Vercel.
+- To bring payments back later, set `PAYMENTS_ENABLED=true` in Vercel and redeploy.
+
+## v20: Hall of Fame
+- Students who solve every challenge leave both leaderboards and, once they make their certificate, join the Hall of Fame (new tab on the Leaderboard page). Run the new `hall` table from `db/schema.sql` once in Neon.
