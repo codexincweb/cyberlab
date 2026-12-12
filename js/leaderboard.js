@@ -2,6 +2,7 @@ import { h, icon } from './ui.js';
 import * as be from './auth/backend.js';
 import { levelInfo } from './store.js';
 import { shareBlock } from './leaderboardcard.js';
+import { hackerAvatar } from './avatar.js';
 
 const left = (ms) => {
   const d = Math.floor(ms / 86400000); const hr = Math.floor((ms % 86400000) / 3600000);
@@ -43,10 +44,12 @@ export function leaderboardView(root) {
             h('p', { class: 'small muted' }, `${d.count} ${d.count === 1 ? 'student has' : 'students have'} solved every challenge. They have left the leaderboards so others can catch up.`)),
           note,
           d.list.length
-            ? h('div', { class: 'card stack lb', 'data-hall': '' }, d.list.map((r) => h('div', { class: `lbrow hallrow${r.me ? ' me' : ''}` },
-              h('span', { class: 'lbrank top' }, String(r.n)),
-              h('span', { class: 'grow lbname' }, r.name, r.me ? h('span', { class: 'chip good' }, 'You') : null),
-              h('span', { class: 'small muted' }, fmtDate(r.at)))))
+            ? h('div', { class: 'hallgrid', 'data-hall': '' }, d.list.map((r) => h('div', { class: `hallcard${r.me ? ' me' : ''}${r.n === 1 ? ' first' : ''}`, 'data-hall-card': '' },
+              hackerAvatar(84, r.n === 1),
+              h('b', { class: 'hallname' }, r.name),
+              h('span', { class: 'hallrole' }, 'Certified Full-Stack Defender'),
+              h('span', { class: 'small muted' }, `#${r.n} · ${fmtDate(r.at)}`),
+              r.me ? h('span', { class: 'chip good' }, 'You') : null)))
             : h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No one yet. Be the first name on the wall.')));
         return;
       }

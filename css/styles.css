@@ -417,3 +417,13 @@ body.info-open{overflow:hidden}
 .reason:has(input:checked){border-color:#22d3ee;background:rgba(34,211,238,.08)}
 .reason input{accent-color:#22d3ee;width:18px;height:18px}
 .danger-text{color:#fca5a5}
+
+.avatar{display:inline-grid;place-items:center;border-radius:50%;background:#f4f8fb;border:3px solid #22d3ee;box-shadow:0 6px 20px rgba(34,211,238,.25);overflow:hidden;flex:none}
+.avatar.gold{border-color:#facc15;box-shadow:0 6px 24px rgba(250,204,21,.4)}
+.avatar svg{width:100%;height:100%;display:block}
+.hallgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hallcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 10px 14px;border-radius:18px;border:1px solid rgba(34,211,238,.3);background:linear-gradient(180deg,rgba(34,211,238,.07),rgba(255,255,255,.02))}
+.hallcard.first{border-color:rgba(250,204,21,.6);background:linear-gradient(180deg,rgba(250,204,21,.1),rgba(255,255,255,.02))}
+.hallcard.me{box-shadow:0 0 0 2px #35f5a5}
+.hallname{overflow-wrap:anywhere;font-size:.98rem;line-height:1.2}
+.hallrole{font-size:.68rem;letter-spacing:.5px;color:#facc15;text-transform:uppercase}

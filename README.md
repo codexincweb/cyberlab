@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v25` in this release, so use `cyberlab-v26` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v26` in this release, so use `cyberlab-v27` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -245,3 +245,6 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 
 ## v23: delete account
 - Profile has a Delete account card: a required reason, plus the student must type the exact SQL-style command shown (`DELETE FROM users WHERE email = ...;`). Run the new `deleted_accounts` table from `db/schema.sql` once in Neon. The admin dashboard shows the reasons. Partnerships page now lists Metadefenders, OPSWAT Academy and Dan Lanir.
+
+## v25: Hall of Fame cards
+- Each Hall of Fame student gets a card with the hooded-hacker picture as a round profile photo (`js/avatar.js`).
