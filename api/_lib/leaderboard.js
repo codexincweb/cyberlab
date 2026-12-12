@@ -115,7 +115,19 @@ export async function settleHall(user, data) {
   return true;
 }
 
+let lastSweep = 0;
+/** Adds students who finished and made a certificate before the Hall of Fame existed. Runs at most once a minute. */
+async function sweepHall(now = Date.now()) {
+  if (now - lastSweep < 60000) return;
+  lastSweep = now;
+  for (const { user, data } of await repo().certifiedProgress()) {
+    try { await settleHall(user, data); } catch (e) { console.error('hall sweep failed', e && e.message); }
+  }
+}
+export function resetHallSweep() { lastSweep = 0; }
+
 export async function hallBoard(user, data) {
+  await sweepHall();
   const rows = await repo().hallList(200);
   const list = rows.map((r, i) => ({ n: i + 1, name: r.username, at: r.certified_at, me: r.user_id === user.id }));
   return { list, count: await repo().hallCount(), me: { done: completedAll(data), certified: list.some((r) => r.me) } };

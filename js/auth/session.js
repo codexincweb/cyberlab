@@ -40,6 +40,16 @@ function startSync(uid) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') push(); });
 }
 
+/** Deletes the signed-in account on the server, then wipes this device's copy and starts fresh. */
+export async function deleteAccount(reason, confirm) {
+  const uid = account().user && account().user.uid;
+  clearTimeout(timer); pending = false; uidNow = null; // stop any saving while the account goes away
+  await be.deleteAccount(reason, confirm);
+  try { if (uid) localStorage.removeItem(`cyberlab.u.${String(uid).replace(/[^\w-]/g, '').slice(0, 64)}`); sessionStorage.clear(); } catch { /* ignore */ }
+  location.hash = '#/';
+  location.reload();
+}
+
 export async function signOut() {
   clearTimeout(timer);
   await push();

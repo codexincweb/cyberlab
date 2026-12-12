@@ -5,7 +5,7 @@ import { CATALOG } from './_lib/xpcap.js';
 
 const LAGOS = 3600000; // UTC+1, no daylight saving
 const dayOf = (ms) => new Date(ms + LAGOS).toISOString().slice(0, 10);
-const FIRST = new Set(['', 'lab', 'learn', 'tips', 'profile', 'certificate', 'leaderboard', 'pay', 'admin']);
+const FIRST = new Set(['', 'lab', 'learn', 'tips', 'profile', 'certificate', 'leaderboard', 'pay', 'admin', 'privacy', 'partner', 'contact']);
 
 /** Turns a hash route into a small, safe key so nobody can fill the table with random paths. */
 export function pageKey(raw) {
@@ -56,6 +56,7 @@ export async function buildReport(now = Date.now()) {
     top: a.top,
     money: { payers: a.paid, pending: a.pending },
     certificates: progress.filter((p) => p && p.cert).length,
+    deletions: { total: await repo().deletionCount(), recent: await repo().recentDeletions(30) },
     labs, sampled: progress.length >= 5000,
   };
 }

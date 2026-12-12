@@ -13,6 +13,7 @@ import { registerServiceWorker } from './pwa.js';
 import { APP } from './config.js';
 import { startSession } from './auth/session.js';
 import { startAnalytics } from './analytics.js';
+import { startInfo } from './info.js';
 
 registerLabs(LABS);
 
@@ -79,4 +80,5 @@ function boot() {
 
 registerServiceWorker();
 startAnalytics();
+startInfo();
 startSession({ enterApp: boot });

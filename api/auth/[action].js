@@ -2,7 +2,7 @@
 import { repo, googleExchange } from '../_lib/deps.js';
 import { hashPassword, verifyPassword, sha256, newToken, parseCookies, COOKIE, sessionCookie, clearCookie, clientIp, sameOriginPost, appUrl } from '../_lib/security.js';
 import { sendVerifyEmail, sendResetEmail } from '../_lib/mail.js';
-import { passwordCheck, validEmail, validUsername } from '../../js/auth/policy.js';
+import { passwordCheck, validEmail, validUsername, deleteCommand } from '../../js/auth/policy.js';
 import { cleanName } from '../../js/store.js';
 import { payMode, price, CURRENCY, isPaid, isAdmin } from '../_lib/pay.js';
 
@@ -135,6 +135,22 @@ const actions = {
     await repo().setPassword(user.id, await hashPassword(password));
     await repo().markVerified(user.id); // they proved they own the inbox
     await repo().deleteUserSessions(user.id); // sign out everywhere
+    return res.status(200).json({ ok: true });
+  },
+
+  async delete(req, res) {
+    const tok = parseCookies(req.headers.cookie)[COOKIE];
+    const user = tok ? await repo().getSessionUser(sha256(tok)) : null;
+    if (!user) return bad(res, 401, 'unauthorized');
+    if (isAdmin(user)) return bad(res, 403, 'admin_protected'); // an admin account is removed from the database by its owner
+    const { reason, confirm } = req.body || {};
+    const why = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+    if (why.length < 3) return bad(res, 400, 'invalid_input');
+    if ((await repo().rateHit(`delacct:${clientIp(req)}`, 3600)) > 10) return bad(res, 429, 'too_many');
+    if (typeof confirm !== 'string' || confirm.trim() !== deleteCommand(user.email)) return bad(res, 400, 'confirm_mismatch');
+    await repo().recordDeletion(why);
+    await repo().deleteUser(user.id);
+    res.setHeader('Set-Cookie', clearCookie(req));
     return res.status(200).json({ ok: true });
   },
 

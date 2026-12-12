@@ -6,7 +6,7 @@ export function createMemoryRepo() {
   const users = new Map(); const sessions = new Map(); const tokens = new Map(); const progress = new Map(); const hits = new Map();
   const lbM = new Map(); let tick = 0;
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
-  const wkM = new Map(); const hallM = new Map();
+  const wkM = new Map(); const hallM = new Map(); const goneM = [];
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
@@ -62,6 +62,15 @@ export function createMemoryRepo() {
     wkTop: async (week, limit) => wkSorted(week).slice(0, limit).map((r) => ({ user_id: r.user_id, username: r.username, xp: r.xp })),
     wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
     wkAll: () => [...wkM.values()],
+    deleteUser: async (id) => {
+      users.delete(id); progress.delete(id); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
+      for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k);
+      for (const [k, v] of tokens) if (v.userId === id || v.user_id === id) tokens.delete(k);
+      for (const p of presenceM.values()) if (p.user_id === id) p.user_id = null;
+    },
+    recordDeletion: async (reason) => { goneM.unshift({ reason, at: new Date().toISOString() }); },
+    recentDeletions: async (limit = 30) => goneM.slice(0, limit),
+    deletionCount: async () => goneM.length,
     lbDelete: async (userId) => { lbM.delete('u:' + userId); },
     wkDelete: async (userId) => { wkM.delete('u:' + userId); },
     hallUpsert: async (userId, username, xp) => { const o = hallM.get(userId); hallM.set(userId, { user_id: userId, username, xp, certified_at: o ? o.certified_at : new Date().toISOString() }); },
@@ -99,6 +108,7 @@ export function createMemoryRepo() {
         paid, pending: [...claimsM.values()].filter((c) => repoPay.get(c.tx_ref)?.status === 'pending').length,
       };
     },
+    certifiedProgress: async () => [...progress.entries()].filter(([, d]) => d && d.cert).map(([id, d]) => ({ user: { id, username: (users.get(id) || {}).username || 'student' }, data: d })),
     allProgress: async () => [...progress.values()],
   };
 }

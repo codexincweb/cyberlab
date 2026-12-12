@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v22` in this release, so use `cyberlab-v23` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v24` in this release, so use `cyberlab-v25` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -239,3 +239,9 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 
 ## v20: Hall of Fame
 - Students who solve every challenge leave both leaderboards and, once they make their certificate, join the Hall of Fame (new tab on the Leaderboard page). Run the new `hall` table from `db/schema.sql` once in Neon.
+
+## v22: info pages
+- Privacy Policy, Partnerships and Contact pages (`js/info.js`), linked from the footer on every screen, including before sign-in. The email button uses codexinc.web@gmail.com.
+
+## v23: delete account
+- Profile has a Delete account card: a required reason, plus the student must type the exact SQL-style command shown (`DELETE FROM users WHERE email = ...;`). Run the new `deleted_accounts` table from `db/schema.sql` once in Neon. The admin dashboard shows the reasons. Partnerships page now lists Metadefenders, OPSWAT Academy and Dan Lanir.

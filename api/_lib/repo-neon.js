@@ -91,6 +91,14 @@ export function createNeonRepo(url) {
     wkTop: (week, limit) => sql`SELECT user_id, username, xp FROM weekly WHERE week = ${week} ORDER BY xp DESC, is_seed ASC, updated_at ASC LIMIT ${limit}`,
     wkMine: async (userId, week) => { const r = await one(sql`SELECT xp FROM weekly WHERE user_id = ${userId} AND week = ${week}`); return r ? r.xp : 0; },
 
+    deleteUser: async (id) => {
+      await sql`UPDATE presence SET user_id = NULL WHERE user_id = ${id}`;
+      await sql`UPDATE daily_visitors SET user_id = NULL WHERE user_id = ${id}`;
+      await sql`DELETE FROM users WHERE id = ${id}`; // sessions, progress, payments, boards and the hall go with it
+    },
+    recordDeletion: (reason) => sql`INSERT INTO deleted_accounts (reason) VALUES (${reason})`,
+    recentDeletions: async (limit = 30) => (await sql`SELECT reason, created_at FROM deleted_accounts ORDER BY created_at DESC LIMIT ${limit}`).map((r) => ({ reason: r.reason, at: new Date(r.created_at).toISOString() })),
+    deletionCount: async () => (await sql`SELECT count(*)::int AS n FROM deleted_accounts`)[0].n,
     lbDelete: (userId) => sql`DELETE FROM leaderboard WHERE user_id = ${userId}`,
     wkDelete: (userId) => sql`DELETE FROM weekly WHERE user_id = ${userId}`,
     hallUpsert: (userId, username, xp) => sql`INSERT INTO hall (user_id, username, xp) VALUES (${userId}, ${username}, ${xp})
@@ -132,6 +140,8 @@ export function createNeonRepo(url) {
       const pend = await one(sql`SELECT count(*)::int AS n FROM payment_claims c JOIN payments p ON p.tx_ref = c.tx_ref WHERE p.status = 'pending'`);
       return { users: u, signups, online: on, views, visitors: vis, week: wk, top, paid: paid.n, pending: pend.n };
     },
+    certifiedProgress: async (limit = 2000) => (await sql`SELECT p.user_id AS id, u.username, p.data FROM progress p JOIN users u ON u.id = p.user_id WHERE p.data::jsonb ? 'cert' LIMIT ${limit}`)
+      .map((r) => ({ user: { id: r.id, username: r.username }, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data })),
     allProgress: async (limit = 5000) => (await sql`SELECT data FROM progress LIMIT ${limit}`).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data)),
   };
 }

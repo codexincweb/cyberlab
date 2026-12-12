@@ -47,3 +47,6 @@ export function registerFail(now = Date.now()) {
   return f.n;
 }
 export function clearFails() { write({ n: 0, until: 0 }); }
+
+/** The line a student must type to confirm deleting their account. The server builds the same text. */
+export const deleteCommand = (email) => `DELETE FROM users WHERE email = '${String(email || '').replace(/'/g, "''")}';`;

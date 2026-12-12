@@ -114,3 +114,10 @@ CREATE TABLE IF NOT EXISTS hall (
   xp           integer NOT NULL DEFAULT 0,
   certified_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Why students deleted their accounts. Holds only the reason and the date, never a name or email.
+CREATE TABLE IF NOT EXISTS deleted_accounts (
+  id         bigserial PRIMARY KEY,
+  reason     text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

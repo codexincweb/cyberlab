@@ -44,6 +44,8 @@ export function adminView(root) {
           d.labs.map((l) => h('div', { class: 'stack', style: { gap: '4px' } }, h('div', { class: 'row between small' }, h('span', {}, title(l.id)), h('span', { class: 'muted' }, `${l.started} started · ${l.done} finished`)),
             h('div', { class: 'abar-h' }, h('i', { style: { width: `${Math.round((l.started / maxStart) * 100)}%` } })))),
           d.sampled ? h('p', { class: 'small dim' }, 'Lab numbers use the first 5,000 students.') : null),
+        h('div', { class: 'card stack', 'data-deletions': '' }, h('b', {}, `Deleted accounts: ${d.deletions.total}`),
+          d.deletions.recent.length ? d.deletions.recent.map((x) => h('div', { class: 'detail' }, h('div', { class: 'small dim' }, new Date(x.at).toLocaleDateString('en-GB')), h('div', {}, x.reason))) : h('p', { class: 'small muted' }, 'No one has deleted an account yet.')),
         h('p', { class: 'small dim' }, 'Visitors are counted with a random anonymous id kept in the browser. No names or emails are stored in these numbers. Online means active in the last 5 minutes.'));
     } catch (e) { statsBox.replaceChildren(h('div', { class: 'auth-err on' }, be.friendlyError(e) || 'Could not load analytics.')); }
   }
