@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v26` in this release, so use `cyberlab-v28` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v26` in this release, so use `cyberlab-v29` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -257,3 +257,6 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - Follow, cheer (once per student per day, 40 a day), and a Visible switch on the Profile page.
 - API: `api/social.js` (one function, now 6 of 12). Logic in `api/_lib/social.js`.
 - **Run `db/schema.sql` again in Neon** (new tables: profiles, follows, cheers, activity). Existing students get a profile automatically.
+
+## v27: Elite Hacker Lab teaser
+- Home page shows one locked "Elite Hacker Lab · Coming soon" card under the labs (`js/comingsoon.js`). When the new labs go live, replace it with a "Proceed to the next CyberLab challenge" button.

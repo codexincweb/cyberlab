@@ -11,6 +11,7 @@ import { withLoader } from './auth/loader.js';
 import { money } from './payview.js';
 import * as be from './auth/backend.js';
 import { rankBadge } from './rankavatar.js';
+import { COMING_SOON } from './comingsoon.js';
 import { communityCard, rankLadder } from './social.js';
 import { canInstall, install, isIOS, isStandalone } from './pwa.js';
 
@@ -100,6 +101,10 @@ export function home(root, cleanup) {
       h('h3', {}, lab.title), h('p', {}, lab.tagline), progressBar(n, lab.total)));
   }
   wrap.append(h('h2', {}, 'Labs'), grid);
+
+  wrap.append(h('div', { class: 'card lab-card soon', 'data-soon': COMING_SOON.id, 'aria-disabled': 'true' },
+    h('div', { class: 'row between' }, h('div', { class: 'ico' }, icon(COMING_SOON.icon, 22)), h('span', { class: 'chip' }, icon('lockclosed', 12), 'Coming soon')),
+    h('h3', {}, COMING_SOON.title), h('p', {}, COMING_SOON.tagline)));
 
   const inst = installCard();
   if (inst) wrap.append(inst);
