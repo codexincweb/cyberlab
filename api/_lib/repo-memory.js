@@ -8,6 +8,7 @@ export function createMemoryRepo() {
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const wkM = new Map(); const hallM = new Map(); const goneM = [];
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
+  const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0;
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
@@ -63,7 +64,7 @@ export function createMemoryRepo() {
     wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
     wkAll: () => [...wkM.values()],
     deleteUser: async (id) => {
-      users.delete(id); progress.delete(id); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
+      users.delete(id); progress.delete(id); profM.delete(id); for (const k of [...followM]) if (k.split('|').includes(id)) followM.delete(k); for (const k of [...cheerM]) { const [a, b] = k.split('|'); if (a === id || b === id) cheerM.delete(k); } actM = actM.filter((a) => a.user_id !== id); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
       for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k);
       for (const [k, v] of tokens) if (v.userId === id || v.user_id === id) tokens.delete(k);
       for (const p of presenceM.values()) if (p.user_id === id) p.user_id = null;
@@ -108,6 +109,27 @@ export function createMemoryRepo() {
         paid, pending: [...claimsM.values()].filter((c) => repoPay.get(c.tx_ref)?.status === 'pending').length,
       };
     },
+
+    // ---------- community ----------
+    profileUpsert: async (userId, name, xp) => { const o = profM.get(userId); profM.set(userId, { user_id: userId, name, xp, visible: o ? o.visible : true, updated_at: ++tick }); return { visible: o ? o.visible : true }; },
+    profileGet: async (userId) => { const p = profM.get(userId); const u = users.get(userId); return p && u ? { ...p, created_at: u.created_at } : null; },
+    profileSetVisible: async (userId, visible) => { const p = profM.get(userId); if (p) p.visible = visible; },
+    hiddenAmong: async (ids) => new Set(ids.filter((i) => profM.get(i) && !profM.get(i).visible)),
+    profilesMissing: async (limit = 200) => [...progress.entries()].filter(([id]) => !profM.has(id) && users.has(id)).slice(0, limit).map(([id, data]) => ({ user: { id, username: users.get(id).username }, data })),
+    peopleRecent: async (me, limit) => [...profM.values()].filter((p) => p.visible && p.user_id !== me && p.xp > 0).sort((a, b) => b.updated_at - a.updated_at).slice(0, limit),
+    peopleSearch: async (me, q, limit) => [...profM.values()].filter((p) => p.visible && p.user_id !== me && p.name.toLowerCase().includes(q)).sort((a, b) => b.xp - a.xp).slice(0, limit),
+    followingSet: async (me) => new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])),
+    followingCount: async (me) => [...followM].filter((k) => k.startsWith(me + '|')).length,
+    isFollowing: async (a, b) => followM.has(a + '|' + b),
+    follow: async (a, b) => { followM.add(a + '|' + b); },
+    unfollow: async (a, b) => { followM.delete(a + '|' + b); },
+    connections: async (id, kind, limit) => [...followM].map((k) => k.split('|')).filter(([a, b]) => (kind === 'followers' ? b === id : a === id)).map(([a, b]) => profM.get(kind === 'followers' ? a : b)).filter((p) => p && p.visible).slice(0, limit),
+    socialCounts: async (id) => ({ followers: [...followM].filter((k) => k.endsWith('|' + id)).length, following: [...followM].filter((k) => k.startsWith(id + '|')).length, cheers: [...cheerM].filter((k) => k.split('|')[1] === id).length }),
+    cheer: async (from, to, day) => { const k = `${from}|${to}|${day}`; if (cheerM.has(k)) return false; cheerM.add(k); return true; },
+    cheeredToday: async (from, to, day) => cheerM.has(`${from}|${to}|${day}`),
+    addActivity: async (userId, kind, label) => { actM.unshift({ id: ++actId, user_id: userId, kind, label, created_at: new Date().toISOString() }); actM = actM.slice(0, 500); },
+    feed: async (me, all, limit) => { const mine = new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])); return actM.filter((a) => { const p = profM.get(a.user_id); return p && p.visible && (all || mine.has(a.user_id)); }).slice(0, limit).map((a) => ({ ...a, name: profM.get(a.user_id).name, xp: profM.get(a.user_id).xp })); },
+    socialTotals: async () => ({ public_profiles: [...profM.values()].filter((p) => p.visible).length, hidden_profiles: [...profM.values()].filter((p) => !p.visible).length, follows: followM.size, cheers: cheerM.size }),
     certifiedProgress: async () => [...progress.entries()].filter(([, d]) => d && d.cert).map(([id, d]) => ({ user: { id, username: (users.get(id) || {}).username || 'student' }, data: d })),
     allProgress: async () => [...progress.values()],
   };

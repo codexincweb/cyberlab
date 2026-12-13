@@ -121,3 +121,35 @@ CREATE TABLE IF NOT EXISTS deleted_accounts (
   reason     text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Community (v26): public profiles, follows, cheers and the activity feed. Safe to run again.
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id    uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  name       text NOT NULL,
+  xp         integer NOT NULL DEFAULT 0,
+  visible    boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS profiles_updated_idx ON profiles(updated_at DESC);
+CREATE TABLE IF NOT EXISTS follows (
+  follower   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  followee   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower, followee)
+);
+CREATE INDEX IF NOT EXISTS follows_followee_idx ON follows(followee);
+CREATE TABLE IF NOT EXISTS cheers (
+  from_user uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day       date NOT NULL,
+  PRIMARY KEY (from_user, to_user, day)
+);
+CREATE INDEX IF NOT EXISTS cheers_to_idx ON cheers(to_user);
+CREATE TABLE IF NOT EXISTS activity (
+  id         bigserial PRIMARY KEY,
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       text NOT NULL,
+  label      text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS activity_time_idx ON activity(created_at DESC);

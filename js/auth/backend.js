@@ -118,3 +118,7 @@ export async function loadCloud() {
   return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
 }
 export async function saveCloud(uid, json) { await call('progress', { method: 'PUT', body: { data: json } }); }
+
+// ---- community: profiles, follows, cheers, activity ----
+export const socialGet = (params) => call(`social?${new URLSearchParams(params)}`);
+export const socialDo = (action, body = {}) => call('social', { method: 'POST', body: { action, ...body } });

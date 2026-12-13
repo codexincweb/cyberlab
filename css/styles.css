@@ -427,3 +427,27 @@ body.info-open{overflow:hidden}
 .hallcard.me{box-shadow:0 0 0 2px #35f5a5}
 .hallname{overflow-wrap:anywhere;font-size:.98rem;line-height:1.2}
 .hallrole{font-size:.68rem;letter-spacing:.5px;color:#facc15;text-transform:uppercase}
+
+/* ===== v26: rank avatars, community ===== */
+.ravatar{display:inline-grid;border-radius:50%;overflow:hidden;flex:none;background:#050a14;border:3px solid var(--rc,#94a3b8);box-shadow:0 6px 22px var(--rg,rgba(148,163,184,.28))}
+.ravatar svg{width:100%;height:100%;display:block}
+.ravatar.r1{--rc:#94a3b8;--rg:rgba(148,163,184,.28)}.ravatar.r2{--rc:#38bdf8;--rg:rgba(56,189,248,.35)}.ravatar.r3{--rc:#a78bfa;--rg:rgba(167,139,250,.35)}
+.ravatar.r4{--rc:#34d399;--rg:rgba(52,211,153,.35)}.ravatar.r5{--rc:#fb923c;--rg:rgba(251,146,60,.38)}.ravatar.r6{--rc:#fbbf24;--rg:rgba(251,191,36,.5)}
+.stars{display:inline-flex;gap:2px}.stars svg .sl{fill:#fbbf24;stroke:#f59e0b;stroke-width:1}.stars svg .sd{fill:none;stroke:#475569;stroke-width:1.4}
+.rbadge{display:inline-flex;flex-direction:column;align-items:center;gap:6px}.rname{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase}
+.ladder{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ladder .step{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:14px;border:1px solid var(--line);text-align:center}
+.ladder .step.locked{opacity:.4;filter:grayscale(.85)}.ladder .step.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.ladder .step small{color:var(--dim)}
+.prow{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.prow:first-child{border-top:0}
+.plink{display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none}.plink b{overflow-wrap:anywhere}
+.pcard{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.pcard h1{margin:0;overflow-wrap:anywhere}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.pstats button,.pstats div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 4px;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pstats b{font:800 1.15rem var(--mono)}.pstats span{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.feeditem{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.feeditem:first-child{border-top:0}
+.feeditem .grow a{color:var(--text);font-weight:700;text-decoration:none}
+.lbrow .ravatar{border-width:2px}.lbname{display:flex;align-items:center;gap:8px;min-width:0}.lbname a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:8px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hallname a{color:inherit;text-decoration:none}

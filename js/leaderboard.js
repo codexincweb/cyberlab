@@ -3,6 +3,7 @@ import * as be from './auth/backend.js';
 import { levelInfo } from './store.js';
 import { shareBlock } from './leaderboardcard.js';
 import { hackerAvatar } from './avatar.js';
+import { rankAvatar } from './rankavatar.js';
 
 const left = (ms) => {
   const d = Math.floor(ms / 86400000); const hr = Math.floor((ms % 86400000) / 3600000);
@@ -46,7 +47,7 @@ export function leaderboardView(root) {
           d.list.length
             ? h('div', { class: 'hallgrid', 'data-hall': '' }, d.list.map((r) => h('div', { class: `hallcard${r.me ? ' me' : ''}${r.n === 1 ? ' first' : ''}`, 'data-hall-card': '' },
               hackerAvatar(84, r.n === 1),
-              h('b', { class: 'hallname' }, r.name),
+              h('b', { class: 'hallname' }, r.id ? h('a', { href: `#/u/${r.id}` }, r.name) : r.name),
               h('span', { class: 'hallrole' }, 'Certified Full-Stack Defender'),
               h('span', { class: 'small muted' }, `#${r.n} · ${fmtDate(r.at)}`),
               r.me ? h('span', { class: 'chip good' }, 'You') : null)))
@@ -55,7 +56,9 @@ export function leaderboardView(root) {
       }
       const rows = d.top.map((r) => h('div', { class: `lbrow${r.me ? ' me' : ''}`, 'data-me': r.me ? '1' : null },
         h('span', { class: `lbrank${r.rank <= 3 ? ' top' : ''}` }, String(r.rank)),
-        h('span', { class: 'grow lbname' }, r.name, r.me ? h('span', { class: 'chip good' }, 'You') : null),
+        h('span', { class: 'grow lbname' },
+          r.id ? h('a', { href: `#/u/${r.id}`, 'data-profile-link': r.id }, rankAvatar(levelInfo(r.xp).level, 30), r.name) : h('span', { class: 'lbname' }, rankAvatar(levelInfo(r.xp).level, 30), r.name),
+          r.me ? h('span', { class: 'chip good' }, 'You') : null),
         range === 'all' ? h('span', { class: 'small muted' }, levelInfo(r.xp).rank) : null,
         h('b', { class: 'mono' }, `${r.xp} XP`)));
       const word = range === 'week' ? 'this week' : '';

@@ -10,6 +10,8 @@ import { account, onSync, signOut, needsPay } from './auth/session.js';
 import { withLoader } from './auth/loader.js';
 import { money } from './payview.js';
 import * as be from './auth/backend.js';
+import { rankBadge } from './rankavatar.js';
+import { communityCard, rankLadder } from './social.js';
 import { canInstall, install, isIOS, isStandalone } from './pwa.js';
 
 const levelBar = (lv) => (lv.maxed ? progressBar(1, 1) : progressBar(lv.xp - lv.lo, lv.hi - lv.lo));
@@ -265,13 +267,16 @@ export function profileView(root, cleanup) {
       h('h1', {}, 'Profile'),
       h('div', { class: 'card stack' },
         h('div', { class: 'rank' },
-          h('div', { class: 'lvl' }, lv.level),
-          h('div', { class: 'grow' }, h('b', { class: 'mono' }, lv.rank), h('div', { class: 'small muted mono' }, lv.maxed ? `${lv.xp} XP · top rank reached` : `${lv.xp} XP · next level at ${lv.hi}`), levelBar(lv))),
+          rankBadge(lv.level, 76),
+          h('div', { class: 'grow' }, h('b', { class: 'mono' }, `LV ${lv.level} · ${lv.rank}`), h('div', { class: 'small muted mono' }, lv.maxed ? `${lv.xp} XP · top rank reached` : `${lv.xp} XP · next level at ${lv.hi}`), levelBar(lv))),
         h('div', { class: 'row' },
           nameIn,
           h('button', { class: 'btn', type: 'button', onClick: () => { store.setName(nameIn.value.trim()); toast('Saved', 'ok'); } }, 'Save')),
         h('button', { class: 'btn', type: 'button', onClick: () => shareText(`I'm a Level ${lv.level} ${lv.rank} on ${APP.name} with ${lv.xp} XP. ${APP.hashtag}`, APP.name) }, icon('share', 18), 'Share my rank')),
       ...[accountCard()].filter(Boolean),
+      ...(account().user ? [communityCard()] : []),
+      h('h2', {}, 'Rank avatars'),
+      rankLadder(lv.level),
       certCard(true),
       h('h2', {}, 'Badges'),
       h('div', { class: 'badges' }, BADGES.map((b) => h('div', { class: `badge ${s.badges[b.id] ? 'on' : 'off'}` }, h('div', { class: 'ico' }, icon(b.icon, 22)), h('b', {}, b.name), h('span', {}, b.desc)))),

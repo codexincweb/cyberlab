@@ -1,0 +1,85 @@
+// One endpoint for the community: GET ?action=people|search|feed|profile|connections|me, POST {action: follow|unfollow|cheer|visibility}.
+import { repo } from './_lib/deps.js';
+import { sha256, parseCookies, COOKIE, sameOriginPost } from './_lib/security.js';
+import { UUID, MAX_FOLLOWING, CHEERS_PER_DAY, dayKey, parse, people, search, connections, feed, profilePayload } from './_lib/social.js';
+import { displayName } from './_lib/leaderboard.js';
+import { honestXp } from './_lib/xpcap.js';
+
+async function userFrom(req) {
+  const tok = parseCookies(req.headers.cookie)[COOKIE];
+  return tok ? repo().getSessionUser(sha256(tok)) : null;
+}
+const bad = (res, code = 400, error = 'invalid_input') => res.status(code).json({ error });
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const user = await userFrom(req);
+    if (!user) return bad(res, 401, 'unauthorized');
+    if ((await repo().rateHit(`soc:${user.id}`, 60)) > 150) return bad(res, 429, 'too_many');
+    if (req.method === 'GET') {
+      const q = req.query || {};
+      const id = String(q.id || '');
+      switch (q.action) {
+        case 'people': return res.status(200).json({ ok: true, list: await people(user) });
+        case 'search': {
+          const term = String(q.q || '').toLowerCase().replace(/[^a-z0-9_. -]/g, '').trim().slice(0, 20);
+          if (term.length < 2) return res.status(200).json({ ok: true, list: [] });
+          return res.status(200).json({ ok: true, list: await search(user, term) });
+        }
+        case 'feed': return res.status(200).json({ ok: true, items: await feed(user, q.scope === 'all' ? 'all' : 'following') });
+        case 'profile': {
+          if (!UUID.test(id)) return bad(res, 404, 'not_found');
+          const p = await profilePayload(user, id);
+          return p ? res.status(200).json({ ok: true, profile: p }) : bad(res, 404, 'not_found');
+        }
+        case 'connections': {
+          if (!UUID.test(id)) return bad(res, 404, 'not_found');
+          const list = await connections(user, id, q.kind === 'following' ? 'following' : 'followers');
+          return list ? res.status(200).json({ ok: true, list }) : bad(res, 404, 'not_found');
+        }
+        case 'me': {
+          let row = await repo().profileGet(user.id);
+          if (!row) { const data = parse(await repo().getProgress(user.id)); if (data) { await repo().profileUpsert(user.id, displayName(user, data), honestXp(data)); row = await repo().profileGet(user.id); } }
+          const counts = await repo().socialCounts(user.id);
+          return res.status(200).json({ ok: true, id: user.id, visible: row ? row.visible : true, ...counts });
+        }
+        default: return bad(res, 400);
+      }
+    }
+    if (req.method === 'POST') {
+      if (!sameOriginPost(req)) return bad(res, 403, 'forbidden');
+      const b = req.body || {};
+      const id = String(b.id || '');
+      if (b.action === 'visibility') {
+        if (typeof b.visible !== 'boolean') return bad(res);
+        const data = parse(await repo().getProgress(user.id));
+        if (!(await repo().profileGet(user.id))) await repo().profileUpsert(user.id, displayName(user, data), honestXp(data));
+        await repo().profileSetVisible(user.id, b.visible);
+        return res.status(200).json({ ok: true, visible: b.visible });
+      }
+      if (!UUID.test(id) || id === user.id) return bad(res);
+      const target = await repo().profileGet(id);
+      if (!target || !target.visible) return bad(res, 404, 'not_found');
+      if (b.action === 'follow') {
+        if (!(await repo().isFollowing(user.id, id)) && (await repo().followingCount(user.id)) >= MAX_FOLLOWING) return bad(res, 400, 'follow_limit');
+        await repo().follow(user.id, id);
+        return res.status(200).json({ ok: true, following: true });
+      }
+      if (b.action === 'unfollow') { await repo().unfollow(user.id, id); return res.status(200).json({ ok: true, following: false }); }
+      if (b.action === 'cheer') {
+        const day = dayKey();
+        if (await repo().cheeredToday(user.id, id, day)) return res.status(200).json({ ok: true, already: true });
+        if ((await repo().rateHit(`cheer:${user.id}`, 86400)) > CHEERS_PER_DAY) return bad(res, 429, 'too_many');
+        await repo().cheer(user.id, id, day);
+        return res.status(200).json({ ok: true, already: false });
+      }
+      return bad(res);
+    }
+    res.setHeader('Allow', 'GET, POST');
+    return bad(res, 405, 'method');
+  } catch (e) {
+    console.error('social error', e && e.message);
+    return bad(res, 500, 'server');
+  }
+}

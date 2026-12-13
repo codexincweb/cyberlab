@@ -140,6 +140,40 @@ export function createNeonRepo(url) {
       const pend = await one(sql`SELECT count(*)::int AS n FROM payment_claims c JOIN payments p ON p.tx_ref = c.tx_ref WHERE p.status = 'pending'`);
       return { users: u, signups, online: on, views, visitors: vis, week: wk, top, paid: paid.n, pending: pend.n };
     },
+
+    // ---------- community ----------
+    profileUpsert: async (userId, name, xp) => one(sql`
+      INSERT INTO profiles (user_id, name, xp) VALUES (${userId}, ${name}, ${xp})
+      ON CONFLICT (user_id) DO UPDATE SET name = EXCLUDED.name, xp = EXCLUDED.xp, updated_at = now()
+      RETURNING visible`),
+    profileGet: (userId) => one(sql`SELECT p.user_id, p.name, p.xp, p.visible, u.created_at FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ${userId}`),
+    profileSetVisible: (userId, visible) => sql`UPDATE profiles SET visible = ${visible} WHERE user_id = ${userId}`,
+    /** Of these user ids, the ones whose profile is switched off. */
+    hiddenAmong: async (ids) => (ids.length ? new Set((await sql`SELECT user_id FROM profiles WHERE visible = false AND user_id = ANY(${ids}::uuid[])`).map((r) => r.user_id)) : new Set()),
+    profilesMissing: async (limit = 200) => (await sql`SELECT p.user_id AS id, u.username, p.data FROM progress p JOIN users u ON u.id = p.user_id LEFT JOIN profiles f ON f.user_id = p.user_id WHERE f.user_id IS NULL LIMIT ${limit}`)
+      .map((r) => ({ user: { id: r.id, username: r.username }, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data })),
+    peopleRecent: (me, limit) => sql`SELECT user_id, name, xp FROM profiles WHERE visible AND user_id <> ${me} AND xp > 0 ORDER BY updated_at DESC LIMIT ${limit}`,
+    peopleSearch: (me, q, limit) => sql`SELECT user_id, name, xp FROM profiles WHERE visible AND user_id <> ${me} AND position(${q} in lower(name)) > 0 ORDER BY xp DESC LIMIT ${limit}`,
+    followingSet: async (me) => new Set((await sql`SELECT followee FROM follows WHERE follower = ${me} LIMIT 500`).map((r) => r.followee)),
+    followingCount: async (me) => (await sql`SELECT count(*)::int AS n FROM follows WHERE follower = ${me}`)[0].n,
+    isFollowing: async (a, b) => !!(await one(sql`SELECT 1 AS ok FROM follows WHERE follower = ${a} AND followee = ${b}`)),
+    follow: (a, b) => sql`INSERT INTO follows (follower, followee) VALUES (${a}, ${b}) ON CONFLICT DO NOTHING`,
+    unfollow: (a, b) => sql`DELETE FROM follows WHERE follower = ${a} AND followee = ${b}`,
+    connections: (id, kind, limit) => (kind === 'followers'
+      ? sql`SELECT p.user_id, p.name, p.xp FROM follows f JOIN profiles p ON p.user_id = f.follower WHERE f.followee = ${id} AND p.visible ORDER BY f.created_at DESC LIMIT ${limit}`
+      : sql`SELECT p.user_id, p.name, p.xp FROM follows f JOIN profiles p ON p.user_id = f.followee WHERE f.follower = ${id} AND p.visible ORDER BY f.created_at DESC LIMIT ${limit}`),
+    socialCounts: async (id) => (await sql`SELECT (SELECT count(*)::int FROM follows WHERE followee = ${id}) AS followers, (SELECT count(*)::int FROM follows WHERE follower = ${id}) AS following, (SELECT count(*)::int FROM cheers WHERE to_user = ${id}) AS cheers`)[0],
+    cheer: async (from, to, day) => !!(await one(sql`INSERT INTO cheers (from_user, to_user, day) VALUES (${from}, ${to}, ${day}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`)),
+    cheeredToday: async (from, to, day) => !!(await one(sql`SELECT 1 AS ok FROM cheers WHERE from_user = ${from} AND to_user = ${to} AND day = ${day}`)),
+    addActivity: async (userId, kind, label) => {
+      await sql`INSERT INTO activity (user_id, kind, label) VALUES (${userId}, ${kind}, ${label})`;
+      if (Math.random() < 0.03) await sql`DELETE FROM activity WHERE created_at < now() - interval '60 days'`;
+    },
+    feed: async (me, all, limit) => (await sql`
+      SELECT a.id, a.user_id, a.kind, a.label, a.created_at, p.name, p.xp FROM activity a JOIN profiles p ON p.user_id = a.user_id
+      WHERE p.visible AND (${all}::boolean OR a.user_id IN (SELECT followee FROM follows WHERE follower = ${me}))
+      ORDER BY a.created_at DESC LIMIT ${limit}`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
+    socialTotals: async () => (await sql`SELECT (SELECT count(*)::int FROM profiles WHERE visible) AS public_profiles, (SELECT count(*)::int FROM profiles WHERE NOT visible) AS hidden_profiles, (SELECT count(*)::int FROM follows) AS follows, (SELECT count(*)::int FROM cheers) AS cheers`)[0],
     certifiedProgress: async (limit = 2000) => (await sql`SELECT p.user_id AS id, u.username, p.data FROM progress p JOIN users u ON u.id = p.user_id WHERE p.data::jsonb ? 'cert' LIMIT ${limit}`)
       .map((r) => ({ user: { id: r.id, username: r.username }, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data })),
     allProgress: async (limit = 5000) => (await sql`SELECT data FROM progress LIMIT ${limit}`).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data)),

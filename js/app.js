@@ -15,6 +15,7 @@ import { startSession } from './auth/session.js';
 import { startAnalytics } from './analytics.js';
 import { startInfo } from './info.js';
 import { deleteView } from './deleteview.js';
+import { peopleView, publicProfileView } from './social.js';
 
 registerLabs(LABS);
 
@@ -37,10 +38,11 @@ function boot() {
   paintPill();
   store.subscribe(paintPill);
 
-  const TABS = [['#/', 'Labs', 'home'], ['#/learn', 'Learn', 'book'], ['#/tips', 'Tips', 'bulb'], ['#/profile', 'Profile', 'user']];
+  const TABS = [['#/', 'Labs', 'home'], ['#/learn', 'Learn', 'book'], ['#/people', 'People', 'users'], ['#/tips', 'Tips', 'bulb'], ['#/profile', 'Profile', 'user']];
   tabbar.append(...TABS.map(([href, label, ic]) => h('a', { href, 'data-href': href }, icon(ic, 22), label)));
   function paintTabs(path) {
     const active = path.startsWith('#/learn') ? '#/learn'
+      : (path.startsWith('#/people') || path.startsWith('#/u/') || path.startsWith('#/leaderboard')) ? '#/people'
       : path.startsWith('#/tips') ? '#/tips'
         : (path.startsWith('#/profile') || path.startsWith('#/certificate')) ? '#/profile' : '#/';
     tabbar.querySelectorAll('a').forEach((a) => {
@@ -59,6 +61,8 @@ function boot() {
     let m;
     let title = APP.name;
     if (hash === '#/leaderboard') { leaderboardView(root); title = `Leaderboard · ${APP.name}`; }
+    else if (hash === '#/people') { peopleView(root, cleanup); title = `People · ${APP.name}`; }
+    else if ((m = hash.match(/^#\/u\/([0-9a-fA-F-]{36})$/))) { publicProfileView(root, m[1].toLowerCase(), cleanup); title = `Student · ${APP.name}`; }
     else if (hash === '#/delete') { deleteView(root); title = `Delete account · ${APP.name}`; }
     else if (hash === '#/admin') { adminView(root); title = `Admin · ${APP.name}`; }
     else if (hash === '#/pay') { if (labsDone() && needsPay()) payView(root); else location.hash = '#/certificate'; title = `Unlock · ${APP.name}`; }

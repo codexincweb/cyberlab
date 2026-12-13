@@ -4,6 +4,7 @@ import { sanitize } from '../js/store.js';
 import { isPaid } from './_lib/pay.js';
 import { recordScore, recordWeekly, renameEverywhere, settleHall } from './_lib/leaderboard.js';
 import { honestXp, honestGross } from './_lib/xpcap.js';
+import { syncProfile } from './_lib/social.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -31,6 +32,7 @@ export default async function handler(req, res) {
       // Leaderboard is a bonus: a failure here must never lose the student's progress.
       const gained = honestGross(clean) - honestGross(prev);
       if (String(clean.name || '') !== String((prev && prev.name) || '')) { try { await renameEverywhere(user, clean); } catch (e) { console.error('rename failed', e && e.message); } }
+      try { await syncProfile(user, clean, prev); } catch (e) { console.error('profile sync failed', e && e.message); }
       let finished = false;
       try { finished = await settleHall(user, clean); } catch (e) { console.error('hall update failed', e && e.message); }
       if (!finished && (gained !== 0 || honestXp(clean) !== honestXp(prev))) {

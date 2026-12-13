@@ -167,7 +167,7 @@ It must be served over **HTTPS** (all of the above do this) for install-to-home-
 - `js/labs/crypto.js`: add puzzles to `PUZZLES`.
 - `css/styles.css`: colours are variables at the top.
 
-**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v26` in this release, so use `cyberlab-v27` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
+**After any change, bump `VERSION` in `sw.js`** (it is `cyberlab-v26` in this release, so use `cyberlab-v28` next). Otherwise phones that already installed the app keep showing the old cached files. If you add a new file, add it to the `ASSETS` list in `sw.js` too.
 
 ## Tests
 
@@ -248,3 +248,12 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 
 ## v25: Hall of Fame cards
 - Each Hall of Fame student gets a card with the hooded-hacker picture as a round profile photo (`js/avatar.js`).
+
+
+## v26: community and rank avatars
+- Six rank avatars (`js/rankavatar.js`): Rookie, Observer, Analyst, Defender, Hunter, Architect. Stars sit under each one: Rookie none lit, Architect all five.
+- People tab (`#/people`): search, students to follow, activity feed (Following / Everyone).
+- Public profiles (`#/u/<id>`): avatar, rank, XP, badges, lab progress, streak, followers, following, cheers. No emails.
+- Follow, cheer (once per student per day, 40 a day), and a Visible switch on the Profile page.
+- API: `api/social.js` (one function, now 6 of 12). Logic in `api/_lib/social.js`.
+- **Run `db/schema.sql` again in Neon** (new tables: profiles, follows, cheers, activity). Existing students get a profile automatically.

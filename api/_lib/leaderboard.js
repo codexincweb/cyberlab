@@ -3,6 +3,7 @@
 // made-up names keep it looking alive; they are removed first whenever a real student takes their place.
 import { repo } from './deps.js';
 import { honestXp, completedAll } from './xpcap.js';
+import { hiddenAmong } from './social.js';
 
 export const LIMIT = 20;      // weekly board
 export const ALL_LIMIT = 5;   // all-time board
@@ -47,7 +48,8 @@ export async function board(user, data) {
   await ensureSeeded();
   await repo().lbTrim(ALL_LIMIT); // keeps the table at 5 rows, even if it held more before
   const rows = await repo().lbTop(ALL_LIMIT);
-  const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id }));
+  const hidden = await hiddenAmong(rows.map((r) => r.user_id));
+  const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id, id: r.user_id && !hidden.has(r.user_id) ? r.user_id : null }));
   const xp = honestXp(data);
   const mine = top.find((r) => r.me);
   const last = top[top.length - 1];
@@ -87,7 +89,8 @@ export async function recordWeekly(user, gained, now = Date.now(), data = null) 
 export async function weekBoard(user, now = Date.now()) {
   const wk = await ensureWeek(now);
   const rows = await repo().wkTop(wk, LIMIT);
-  const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id }));
+  const hidden = await hiddenAmong(rows.map((r) => r.user_id));
+  const top = rows.map((r, i) => ({ rank: i + 1, name: r.username, xp: r.xp, me: r.user_id === user.id, id: r.user_id && !hidden.has(r.user_id) ? r.user_id : null }));
   const mine = top.find((r) => r.me);
   const xp = mine ? mine.xp : await repo().wkMine(user.id, wk);
   const last = top[top.length - 1];
@@ -129,6 +132,7 @@ export function resetHallSweep() { lastSweep = 0; }
 export async function hallBoard(user, data) {
   await sweepHall();
   const rows = await repo().hallList(200);
-  const list = rows.map((r, i) => ({ n: i + 1, name: r.username, at: r.certified_at, me: r.user_id === user.id }));
+  const hidden = await hiddenAmong(rows.map((r) => r.user_id));
+  const list = rows.map((r, i) => ({ n: i + 1, name: r.username, at: r.certified_at, me: r.user_id === user.id, id: hidden.has(r.user_id) ? null : r.user_id }));
   return { list, count: await repo().hallCount(), me: { done: completedAll(data), certified: list.some((r) => r.me) } };
 }
