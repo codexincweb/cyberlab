@@ -48,12 +48,21 @@ export async function pushState() {
   if (Notification.permission === 'denied') return 'blocked';
   return (Notification.permission === 'granted' && (await currentSub())) ? 'on' : 'off';
 }
+let lastReason = null;
+const WHY = {
+  no_public: 'The server cannot find VAPID_PUBLIC_KEY. Check the name in Vercel and that it is set for Production, then redeploy.',
+  no_private: 'The server cannot find VAPID_PRIVATE_KEY. Check the name in Vercel and that it is set for Production, then redeploy.',
+  bad_public: 'The public key looks wrong (it should be 65 bytes).',
+  bad_private: 'The private key looks wrong (it should be 32 bytes).',
+  mismatch: 'The public and private keys are not a pair. Copy both from the same generated pair.',
+};
+export const pushProblem = () => { const r = lastReason; return r && WHY[r.reason] ? `${WHY[r.reason]}${r.detail ? ` (got ${r.detail})` : ''}` : 'Push alerts are not set up on the server yet.'; };
 export async function enablePush() {
   if (!pushSupported()) return 'unsupported';
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') return perm === 'denied' ? 'blocked' : 'off';
-  const { key } = await be.socialGet({ action: 'pushkey' });
-  if (!key) return 'unavailable';
+  const { key, reason, detail } = await be.socialGet({ action: 'pushkey' });
+  if (!key) { lastReason = { reason, detail }; return 'unavailable'; }
   const reg = await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
@@ -75,7 +84,7 @@ function pushCard() {
     const st = await pushState();
     const btn = (label, fn, primary) => h('button', { class: `btn small${primary ? ' primary' : ''}`, type: 'button', 'data-push-btn': st, onClick: async (e) => {
       e.currentTarget.disabled = true;
-      try { const r = await fn(); if (r === 'unavailable') toast('Push alerts are not set up on the server yet.', 'bad'); else if (r === 'blocked') toast('Notifications are blocked. Allow them in your browser settings.', 'bad'); } catch { toast('Could not change that. Try again.', 'bad'); }
+      try { const r = await fn(); if (r === 'unavailable') toast(pushProblem(), 'bad'); else if (r === 'blocked') toast('Notifications are blocked. Allow them in your browser settings.', 'bad'); } catch { toast('Could not change that. Try again.', 'bad'); }
       paint();
     } }, label);
     const [title, text, action] = {

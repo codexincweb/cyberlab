@@ -6,7 +6,7 @@ import { UUID, MAX_FOLLOWING, CHEERS_PER_DAY, dayKey, parse, people, search, con
 import { displayName } from './_lib/leaderboard.js';
 import { honestXp } from './_lib/xpcap.js';
 import { notifyUser, textFor } from './_lib/notify.js';
-import { vapidConfig, validEndpoint } from './_lib/push.js';
+import { vapidStatus, validEndpoint } from './_lib/push.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
           const n = await repo().latestUnread(user.id);
           return res.status(200).json({ ok: true, item: n ? { text: textFor(n.kind, n.visible === false ? null : n.name) } : null });
         }
-        case 'pushkey': { const cfg = vapidConfig(); return res.status(200).json({ ok: true, key: cfg ? cfg.pub : null }); }
+        case 'pushkey': { const st = vapidStatus(); return res.status(200).json(st.ok ? { ok: true, key: st.cfg.pub } : { ok: true, key: null, reason: st.reason, detail: st.detail || null }); }
         case 'me': {
           let row = await repo().profileGet(user.id);
           if (!row) { const data = parse(await repo().getProgress(user.id)); if (data) { await repo().profileUpsert(user.id, displayName(user, data), honestXp(data)); row = await repo().profileGet(user.id); } }

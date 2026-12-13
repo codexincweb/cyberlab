@@ -4,16 +4,39 @@ import crypto from 'node:crypto';
 import { repo } from './deps.js';
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
-const norm = (s) => String(s || '').trim().replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 let doFetch = (...a) => fetch(...a);
 export const setPushFetch = (fn) => { doFetch = fn; };
 
-/** Keys come from Vercel environment variables. Returns null when push is not set up. */
+// Keys are pasted by hand, so strip quotes, spaces and a leading NAME= before using them.
+const clean = (v, name) => {
+  let x = String(v || '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+  if (x.toUpperCase().startsWith(name + '=')) x = x.slice(name.length + 1).trim().replace(/^["'`]+|["'`]+$/g, '');
+  return x.replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/** Checks the keys from the environment and says what is wrong without ever revealing them. */
+export function vapidStatus(env = process.env) {
+  const pub = clean(env.VAPID_PUBLIC_KEY, 'VAPID_PUBLIC_KEY'); const priv = clean(env.VAPID_PRIVATE_KEY, 'VAPID_PRIVATE_KEY');
+  if (!pub) return { ok: false, reason: 'no_public' };
+  if (!priv) return { ok: false, reason: 'no_private' };
+  const pb = Buffer.from(pub, 'base64url'); const vb = Buffer.from(priv, 'base64url');
+  if (pb.length !== 65 || pb[0] !== 4) return { ok: false, reason: 'bad_public', detail: `${pb.length} bytes` };
+  if (vb.length < 30 || vb.length > 32) return { ok: false, reason: 'bad_private', detail: `${vb.length} bytes` };
+  const cfg = { pub, priv, subject: String(env.VAPID_SUBJECT || 'mailto:codexinc.web@gmail.com').trim().replace(/^["'`]+|["'`]+$/g, '') };
+  try {
+    const hdr = vapidHeader('https://fcm.googleapis.com/x', cfg);
+    const [t] = /t=([\w.-]+),/.exec(hdr).slice(1);
+    const [h, c, sig] = t.split('.');
+    const key = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64u(pb.subarray(1, 33)), y: b64u(pb.subarray(33, 65)) }, format: 'jwk' });
+    if (!crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url'))) return { ok: false, reason: 'mismatch' };
+  } catch { return { ok: false, reason: 'bad_private' }; }
+  return { ok: true, cfg };
+}
+
+/** Keys come from Vercel environment variables. Returns null when push is not set up (or the keys are wrong). */
 export function vapidConfig(env = process.env) {
-  const pub = norm(env.VAPID_PUBLIC_KEY); const priv = norm(env.VAPID_PRIVATE_KEY);
-  if (!pub || !priv) return null;
-  if (Buffer.from(pub, 'base64url').length !== 65) return null;
-  return { pub, priv, subject: String(env.VAPID_SUBJECT || 'mailto:codexinc.web@gmail.com').trim() };
+  const st = vapidStatus(env);
+  return st.ok ? st.cfg : null;
 }
 
 /** Only real browser push services are allowed, so nobody can make the server call an address of their choice. */
