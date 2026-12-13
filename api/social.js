@@ -1,9 +1,12 @@
-// One endpoint for the community: GET ?action=people|search|feed|profile|connections|me, POST {action: follow|unfollow|cheer|visibility}.
+// One endpoint for the community: GET ?action=people|search|feed|profile|connections|me|notifications|latest|pushkey,
+// POST {action: follow|unfollow|cheer|visibility|read|subscribe|unsubscribe}.
 import { repo } from './_lib/deps.js';
 import { sha256, parseCookies, COOKIE, sameOriginPost } from './_lib/security.js';
 import { UUID, MAX_FOLLOWING, CHEERS_PER_DAY, dayKey, parse, people, search, connections, feed, profilePayload } from './_lib/social.js';
 import { displayName } from './_lib/leaderboard.js';
 import { honestXp } from './_lib/xpcap.js';
+import { notifyUser, textFor } from './_lib/notify.js';
+import { vapidConfig, validEndpoint } from './_lib/push.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -38,11 +41,25 @@ export default async function handler(req, res) {
           const list = await connections(user, id, q.kind === 'following' ? 'following' : 'followers');
           return list ? res.status(200).json({ ok: true, list }) : bad(res, 404, 'not_found');
         }
+        case 'notifications': {
+          const following = await repo().followingSet(user.id);
+          const rows = await repo().notifications(user.id, 30);
+          const items = rows.map((r) => {
+            const shown = r.name && r.visible !== false;
+            return { id: r.id, kind: r.kind, at: r.created_at, read: r.read, from: shown ? { id: r.from_user, name: r.name, xp: r.xp, following: following.has(r.from_user) } : null };
+          });
+          return res.status(200).json({ ok: true, items, unread: await repo().unreadCount(user.id) });
+        }
+        case 'latest': {
+          const n = await repo().latestUnread(user.id);
+          return res.status(200).json({ ok: true, item: n ? { text: textFor(n.kind, n.visible === false ? null : n.name) } : null });
+        }
+        case 'pushkey': { const cfg = vapidConfig(); return res.status(200).json({ ok: true, key: cfg ? cfg.pub : null }); }
         case 'me': {
           let row = await repo().profileGet(user.id);
           if (!row) { const data = parse(await repo().getProgress(user.id)); if (data) { await repo().profileUpsert(user.id, displayName(user, data), honestXp(data)); row = await repo().profileGet(user.id); } }
           const counts = await repo().socialCounts(user.id);
-          return res.status(200).json({ ok: true, id: user.id, visible: row ? row.visible : true, ...counts });
+          return res.status(200).json({ ok: true, id: user.id, visible: row ? row.visible : true, unread: await repo().unreadCount(user.id), push: (await repo().pushList(user.id)).length > 0, ...counts });
         }
         default: return bad(res, 400);
       }
@@ -58,12 +75,23 @@ export default async function handler(req, res) {
         await repo().profileSetVisible(user.id, b.visible);
         return res.status(200).json({ ok: true, visible: b.visible });
       }
+      if (b.action === 'read') { await repo().markRead(user.id); return res.status(200).json({ ok: true }); }
+      if (b.action === 'subscribe') {
+        if (!validEndpoint(b.endpoint)) return bad(res);
+        await repo().pushAdd(user.id, b.endpoint);
+        return res.status(200).json({ ok: true });
+      }
+      if (b.action === 'unsubscribe') {
+        if (typeof b.endpoint === 'string' && (await repo().pushList(user.id)).includes(b.endpoint)) await repo().pushRemove(b.endpoint);
+        return res.status(200).json({ ok: true });
+      }
       if (!UUID.test(id) || id === user.id) return bad(res);
       const target = await repo().profileGet(id);
       if (!target || !target.visible) return bad(res, 404, 'not_found');
       if (b.action === 'follow') {
         if (!(await repo().isFollowing(user.id, id)) && (await repo().followingCount(user.id)) >= MAX_FOLLOWING) return bad(res, 400, 'follow_limit');
-        await repo().follow(user.id, id);
+        const fresh = await repo().follow(user.id, id);
+        if (fresh) await notifyUser(id, 'follow', user.id);
         return res.status(200).json({ ok: true, following: true });
       }
       if (b.action === 'unfollow') { await repo().unfollow(user.id, id); return res.status(200).json({ ok: true, following: false }); }
@@ -71,7 +99,8 @@ export default async function handler(req, res) {
         const day = dayKey();
         if (await repo().cheeredToday(user.id, id, day)) return res.status(200).json({ ok: true, already: true });
         if ((await repo().rateHit(`cheer:${user.id}`, 86400)) > CHEERS_PER_DAY) return bad(res, 429, 'too_many');
-        await repo().cheer(user.id, id, day);
+        const fresh = await repo().cheer(user.id, id, day);
+        if (fresh) await notifyUser(id, 'cheer', user.id);
         return res.status(200).json({ ok: true, already: false });
       }
       return bad(res);

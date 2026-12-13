@@ -1,0 +1,123 @@
+// Notifications: the bell, the inbox page, and the switch for push alerts on this device.
+import { h, icon, toast } from './ui.js';
+import { levelInfo } from './store.js';
+import { rankAvatar } from './rankavatar.js';
+import { ago } from './social.js';
+import * as be from './auth/backend.js';
+
+// ---- unread count shared by the bell and the Profile tab dot ----
+let unread = 0;
+const watchers = new Set();
+const bells = new Set();
+const setUnread = (n) => {
+  unread = Math.max(0, Number(n) || 0);
+  watchers.forEach((f) => f(unread));
+  for (const b of [...bells]) { if (b.el.isConnected) b.paint(unread); else bells.delete(b); } // a bell from an earlier repaint is dropped
+};
+export const onUnread = (fn) => { watchers.add(fn); fn(unread); return () => watchers.delete(fn); };
+export async function refreshUnread() {
+  try { const m = await be.socialGet({ action: 'me' }); setUnread(m.unread); } catch { /* signed out or offline */ }
+}
+
+/** Starts the Profile tab dot. Call once after sign-in. */
+export function watchUnread(tabLink) {
+  onUnread((n) => tabLink && tabLink.classList.toggle('has-dot', n > 0));
+  refreshUnread();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUnread(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'cyberlab-push') refreshUnread(); });
+}
+
+/** The bell shown at the top of the Profile page. */
+export function bellLink() {
+  const badge = h('span', { class: 'bell-badge', hidden: true });
+  const a = h('a', { class: 'bell', href: '#/notifications', 'aria-label': 'Notifications', 'data-bell': '' }, icon('bell', 22), badge);
+  const paint = (n) => { badge.hidden = n < 1; badge.textContent = n > 9 ? '9+' : String(n); a.setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications'); };
+  paint(unread);
+  bells.add({ el: a, paint });
+  refreshUnread();
+  return a;
+}
+
+// ---- push alerts on this device ----
+export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const keyBytes = (b64) => { const pad = '='.repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+async function currentSub() { try { const reg = await navigator.serviceWorker.ready; return await reg.pushManager.getSubscription(); } catch { return null; } }
+
+export async function pushState() {
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  return (Notification.permission === 'granted' && (await currentSub())) ? 'on' : 'off';
+}
+export async function enablePush() {
+  if (!pushSupported()) return 'unsupported';
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return perm === 'denied' ? 'blocked' : 'off';
+  const { key } = await be.socialGet({ action: 'pushkey' });
+  if (!key) return 'unavailable';
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }); }
+    catch { const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe(); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }); }
+  }
+  await be.socialDo('subscribe', { endpoint: sub.endpoint });
+  return 'on';
+}
+export async function disablePush() {
+  const sub = await currentSub();
+  if (sub) { try { await be.socialDo('unsubscribe', { endpoint: sub.endpoint }); } catch { /* ignore */ } await sub.unsubscribe(); }
+  return 'off';
+}
+
+function pushCard() {
+  const box = h('div', { class: 'card stack', 'data-push': '' });
+  const paint = async () => {
+    const st = await pushState();
+    const btn = (label, fn, primary) => h('button', { class: `btn small${primary ? ' primary' : ''}`, type: 'button', 'data-push-btn': st, onClick: async (e) => {
+      e.currentTarget.disabled = true;
+      try { const r = await fn(); if (r === 'unavailable') toast('Push alerts are not set up on the server yet.', 'bad'); else if (r === 'blocked') toast('Notifications are blocked. Allow them in your browser settings.', 'bad'); } catch { toast('Could not change that. Try again.', 'bad'); }
+      paint();
+    } }, label);
+    const [title, text, action] = {
+      unsupported: ['Push alerts', 'This browser cannot show push alerts. On iPhone, add CyberLab to your Home Screen first, then open it from there.', null],
+      blocked: ['Push alerts are blocked', 'Allow notifications for CyberLab in your browser or phone settings, then come back here.', null],
+      off: ['Get alerts on this device', 'Know straight away when someone follows you or cheers you on, even when CyberLab is closed.', btn('Turn on push alerts', enablePush, true)],
+      on: ['Push alerts are on', 'This device will be alerted when someone follows you or cheers you on.', btn('Turn off', disablePush, false)],
+    }[st];
+    box.replaceChildren(h('b', {}, title), h('p', { class: 'small muted' }, text), action);
+  };
+  paint();
+  return box;
+}
+
+const textOf = (n) => (n.kind === 'cheer' ? 'cheered you on' : 'started following you');
+
+export function notificationsView(root) {
+  const list = h('div', { class: 'card stack', 'data-notifications': '' }, h('p', { class: 'muted' }, 'Loading…'));
+  root.append(h('div', { class: 'stack' },
+    h('a', { class: 'back', href: '#/profile' }, icon('back', 16), 'Profile'),
+    h('div', {}, h('div', { class: 'eyebrow' }, 'COMMUNITY'), h('h1', {}, 'Notifications')),
+    pushCard(), list));
+  be.socialGet({ action: 'notifications' }).then(({ items }) => {
+    list.replaceChildren(...(items.length ? items.map((n) => {
+      const lv = levelInfo(n.from ? n.from.xp : 0);
+      const who = n.from ? h('a', { href: `#/u/${n.from.id}` }, n.from.name) : h('span', {}, 'A student');
+      const back = n.kind === 'follow' && n.from && !n.from.following ? followBack(n.from) : null;
+      return h('div', { class: `prow notif${n.read ? '' : ' new'}`, 'data-notif': n.kind },
+        n.from ? h('a', { href: `#/u/${n.from.id}` }, rankAvatar(lv.level, 44)) : rankAvatar(1, 44),
+        h('div', { class: 'grow' }, h('div', {}, h('b', {}, who), ' ', textOf(n)), h('div', { class: 'small muted' }, ago(n.at))),
+        back);
+    }) : [h('p', { class: 'muted' }, 'Nothing yet. When someone follows you or cheers you on, it will show up here.')]));
+    if (items.some((n) => !n.read)) be.socialDo('read').then(() => setUnread(0)).catch(() => {});
+    else setUnread(0);
+  }).catch(() => list.replaceChildren(h('p', { class: 'muted' }, 'This page needs an internet connection and a signed-in account.')));
+}
+
+function followBack(from) {
+  const b = h('button', { class: 'btn small primary', type: 'button', 'data-followback': from.id }, 'Follow back');
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { await be.socialDo('follow', { id: from.id }); b.textContent = 'Following'; b.classList.remove('primary'); } catch { b.disabled = false; toast('Could not follow. Try again.', 'bad'); }
+  });
+  return b;
+}

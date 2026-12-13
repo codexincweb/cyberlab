@@ -23,6 +23,7 @@ const PAGES = {
           'Your progress: XP, solved challenges, badges, streak, the profile name you choose, and your certificate name and date.',
           'Leaderboard and Hall of Fame: your profile name and XP (or the date you finished) are shown to other students. Choose a profile name you are happy to share. It does not have to be your real name.',
           'Community profile: unless you switch it off in Profile, other students can open your profile and see your avatar, profile name, rank, XP, badges, lab progress, streak, the month you joined, and how many followers, following and cheers you have. Your email is never shown. Milestones such as reaching a new rank or finishing a lab can appear in the activity feed.',
+          'Notifications: when someone follows you or cheers you on, we keep a short note in your notification list for 60 days. If you turn on push alerts, we also store the address your browser gives us for sending alerts to that device. You can turn push alerts off in Notifications at any time, and the address is deleted.',
           'Anonymous usage counts: a random id kept in your browser, plus the names of the pages opened. This tells us how many people use CyberLab and which labs they like. It holds no name or email.',
           'Short-lived technical data: a sign-in cookie, and temporary counters, which include your network address, that protect against spam and password guessing. These are deleted automatically.',
         ])),

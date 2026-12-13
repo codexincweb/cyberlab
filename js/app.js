@@ -11,11 +11,12 @@ import { leaderboardView } from './leaderboard.js';
 import { needsPay } from './auth/session.js';
 import { registerServiceWorker } from './pwa.js';
 import { APP } from './config.js';
-import { startSession } from './auth/session.js';
+import { startSession, account } from './auth/session.js';
 import { startAnalytics } from './analytics.js';
 import { startInfo } from './info.js';
 import { deleteView } from './deleteview.js';
 import { peopleView, publicProfileView } from './social.js';
+import { notificationsView, watchUnread } from './notify.js';
 
 registerLabs(LABS);
 
@@ -44,7 +45,7 @@ function boot() {
     const active = path.startsWith('#/learn') ? '#/learn'
       : (path.startsWith('#/people') || path.startsWith('#/u/') || path.startsWith('#/leaderboard')) ? '#/people'
       : path.startsWith('#/tips') ? '#/tips'
-        : (path.startsWith('#/profile') || path.startsWith('#/certificate')) ? '#/profile' : '#/';
+        : (path.startsWith('#/profile') || path.startsWith('#/certificate') || path.startsWith('#/notifications')) ? '#/profile' : '#/';
     tabbar.querySelectorAll('a').forEach((a) => {
       if (a.dataset.href === active) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -61,6 +62,7 @@ function boot() {
     let m;
     let title = APP.name;
     if (hash === '#/leaderboard') { leaderboardView(root); title = `Leaderboard · ${APP.name}`; }
+    else if (hash === '#/notifications') { notificationsView(root); title = `Notifications · ${APP.name}`; }
     else if (hash === '#/people') { peopleView(root, cleanup); title = `People · ${APP.name}`; }
     else if ((m = hash.match(/^#\/u\/([0-9a-fA-F-]{36})$/))) { publicProfileView(root, m[1].toLowerCase(), cleanup); title = `Student · ${APP.name}`; }
     else if (hash === '#/delete') { deleteView(root); title = `Delete account · ${APP.name}`; }
@@ -82,6 +84,7 @@ function boot() {
   }
   window.addEventListener('hashchange', render);
   render();
+  if (account().user) watchUnread(tabbar.querySelector('a[data-href="#/profile"]'));
 }
 
 registerServiceWorker();

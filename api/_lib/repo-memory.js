@@ -8,7 +8,7 @@ export function createMemoryRepo() {
   const lbSorted = () => [...lbM.values()].sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const wkM = new Map(); const hallM = new Map(); const goneM = [];
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
-  const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0;
+  const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0; let noteM = []; let noteId = 0; const pushM = new Map();
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
@@ -64,7 +64,7 @@ export function createMemoryRepo() {
     wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
     wkAll: () => [...wkM.values()],
     deleteUser: async (id) => {
-      users.delete(id); progress.delete(id); profM.delete(id); for (const k of [...followM]) if (k.split('|').includes(id)) followM.delete(k); for (const k of [...cheerM]) { const [a, b] = k.split('|'); if (a === id || b === id) cheerM.delete(k); } actM = actM.filter((a) => a.user_id !== id); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
+      users.delete(id); progress.delete(id); profM.delete(id); for (const k of [...followM]) if (k.split('|').includes(id)) followM.delete(k); for (const k of [...cheerM]) { const [a, b] = k.split('|'); if (a === id || b === id) cheerM.delete(k); } actM = actM.filter((a) => a.user_id !== id); noteM = noteM.filter((n) => n.user_id !== id && n.from_user !== id); for (const [e, v] of [...pushM]) if (v.userId === id) pushM.delete(e); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
       for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k);
       for (const [k, v] of tokens) if (v.userId === id || v.user_id === id) tokens.delete(k);
       for (const p of presenceM.values()) if (p.user_id === id) p.user_id = null;
@@ -121,7 +121,7 @@ export function createMemoryRepo() {
     followingSet: async (me) => new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])),
     followingCount: async (me) => [...followM].filter((k) => k.startsWith(me + '|')).length,
     isFollowing: async (a, b) => followM.has(a + '|' + b),
-    follow: async (a, b) => { followM.add(a + '|' + b); },
+    follow: async (a, b) => { const k = a + '|' + b; if (followM.has(k)) return false; followM.add(k); return true; },
     unfollow: async (a, b) => { followM.delete(a + '|' + b); },
     connections: async (id, kind, limit) => [...followM].map((k) => k.split('|')).filter(([a, b]) => (kind === 'followers' ? b === id : a === id)).map(([a, b]) => profM.get(kind === 'followers' ? a : b)).filter((p) => p && p.visible).slice(0, limit),
     socialCounts: async (id) => ({ followers: [...followM].filter((k) => k.endsWith('|' + id)).length, following: [...followM].filter((k) => k.startsWith(id + '|')).length, cheers: [...cheerM].filter((k) => k.split('|')[1] === id).length }),
@@ -130,6 +130,21 @@ export function createMemoryRepo() {
     addActivity: async (userId, kind, label) => { actM.unshift({ id: ++actId, user_id: userId, kind, label, created_at: new Date().toISOString() }); actM = actM.slice(0, 500); },
     feed: async (me, all, limit) => { const mine = new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])); return actM.filter((a) => { const p = profM.get(a.user_id); return p && p.visible && (all || mine.has(a.user_id)); }).slice(0, limit).map((a) => ({ ...a, name: profM.get(a.user_id).name, xp: profM.get(a.user_id).xp })); },
     socialTotals: async () => ({ public_profiles: [...profM.values()].filter((p) => p.visible).length, hidden_profiles: [...profM.values()].filter((p) => !p.visible).length, follows: followM.size, cheers: cheerM.size }),
+
+    // ---------- notifications ----------
+    notifyOnce: async (to, kind, from) => {
+      const now = Date.now();
+      if (noteM.some((n) => n.user_id === to && n.kind === kind && n.from_user === from && now - n.t < 86400000)) return false;
+      noteM.unshift({ id: ++noteId, user_id: to, kind, from_user: from, t: now, read_at: null }); return true;
+    },
+    notifications: async (userId, limit) => noteM.filter((n) => n.user_id === userId).slice(0, limit).map((n) => { const p = profM.get(n.from_user); return { id: n.id, kind: n.kind, from_user: n.from_user, created_at: new Date(n.t).toISOString(), read_at: n.read_at, read: !!n.read_at, name: p ? p.name : null, xp: p ? p.xp : 0, visible: p ? p.visible : null }; }),
+    unreadCount: async (userId) => noteM.filter((n) => n.user_id === userId && !n.read_at).length,
+    markRead: async (userId) => { noteM.forEach((n) => { if (n.user_id === userId && !n.read_at) n.read_at = 1; }); },
+    latestUnread: async (userId) => { const n = noteM.find((x) => x.user_id === userId && !x.read_at); if (!n) return null; const p = profM.get(n.from_user); return { kind: n.kind, name: p ? p.name : null, visible: p ? p.visible : null }; },
+    pushAdd: async (userId, endpoint) => { pushM.set(endpoint, { userId, t: ++tick }); const mine = [...pushM.entries()].filter(([, v]) => v.userId === userId).sort((a, b) => b[1].t - a[1].t); mine.slice(5).forEach(([e]) => pushM.delete(e)); },
+    pushRemove: async (endpoint) => { pushM.delete(endpoint); },
+    pushList: async (userId) => [...pushM.entries()].filter(([, v]) => v.userId === userId).map(([e]) => e),
+    pushCount: async () => pushM.size,
     certifiedProgress: async () => [...progress.entries()].filter(([, d]) => d && d.cert).map(([id, d]) => ({ user: { id, username: (users.get(id) || {}).username || 'student' }, data: d })),
     allProgress: async () => [...progress.values()],
   };

@@ -260,3 +260,11 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 
 ## v27: Elite Hacker Lab teaser
 - Home page shows one locked "Elite Hacker Lab · Coming soon" card under the labs (`js/comingsoon.js`). When the new labs go live, replace it with a "Proceed to the next CyberLab challenge" button.
+
+## v28: notifications
+- Bell with unread count at the top of Profile, a red dot on the Profile tab, and the inbox at `#/notifications` (follows and cheers, with a Follow back button).
+- Push alerts (optional per device): the server sends an empty push signed with VAPID keys (`api/_lib/push.js`, no extra packages); the service worker then asks `/api/social?action=latest` what to show.
+- Vercel environment variables: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, optional `VAPID_SUBJECT` (default `mailto:codexinc.web@gmail.com`). Without them the inbox still works and push stays off.
+- **Run `db/schema.sql` again in Neon** (tables: notifications, push_subs).
+- Make a key pair (no install needed):
+  `node -e "const c=require('crypto');const k=c.generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey.export({format:'jwk'});const b=s=>Buffer.from(s,'base64url');console.log('VAPID_PUBLIC_KEY='+Buffer.concat([Buffer.from([4]),b(k.x),b(k.y)]).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+k.d)"`

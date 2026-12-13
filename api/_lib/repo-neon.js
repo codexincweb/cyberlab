@@ -157,7 +157,7 @@ export function createNeonRepo(url) {
     followingSet: async (me) => new Set((await sql`SELECT followee FROM follows WHERE follower = ${me} LIMIT 500`).map((r) => r.followee)),
     followingCount: async (me) => (await sql`SELECT count(*)::int AS n FROM follows WHERE follower = ${me}`)[0].n,
     isFollowing: async (a, b) => !!(await one(sql`SELECT 1 AS ok FROM follows WHERE follower = ${a} AND followee = ${b}`)),
-    follow: (a, b) => sql`INSERT INTO follows (follower, followee) VALUES (${a}, ${b}) ON CONFLICT DO NOTHING`,
+    follow: async (a, b) => !!(await one(sql`INSERT INTO follows (follower, followee) VALUES (${a}, ${b}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`)),
     unfollow: (a, b) => sql`DELETE FROM follows WHERE follower = ${a} AND followee = ${b}`,
     connections: (id, kind, limit) => (kind === 'followers'
       ? sql`SELECT p.user_id, p.name, p.xp FROM follows f JOIN profiles p ON p.user_id = f.follower WHERE f.followee = ${id} AND p.visible ORDER BY f.created_at DESC LIMIT ${limit}`
@@ -174,6 +174,31 @@ export function createNeonRepo(url) {
       WHERE p.visible AND (${all}::boolean OR a.user_id IN (SELECT followee FROM follows WHERE follower = ${me}))
       ORDER BY a.created_at DESC LIMIT ${limit}`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
     socialTotals: async () => (await sql`SELECT (SELECT count(*)::int FROM profiles WHERE visible) AS public_profiles, (SELECT count(*)::int FROM profiles WHERE NOT visible) AS hidden_profiles, (SELECT count(*)::int FROM follows) AS follows, (SELECT count(*)::int FROM cheers) AS cheers`)[0],
+
+    // ---------- notifications ----------
+    /** Adds a notification unless the same person already sent the same kind in the last 24 hours. Returns true when added. */
+    notifyOnce: async (to, kind, from) => {
+      if (await one(sql`SELECT 1 AS ok FROM notifications WHERE user_id = ${to} AND kind = ${kind} AND from_user = ${from} AND created_at > now() - interval '1 day'`)) return false;
+      await sql`INSERT INTO notifications (user_id, kind, from_user) VALUES (${to}, ${kind}, ${from})`;
+      if (Math.random() < 0.03) await sql`DELETE FROM notifications WHERE created_at < now() - interval '60 days'`;
+      return true;
+    },
+    notifications: async (userId, limit) => (await sql`
+      SELECT n.id, n.kind, n.from_user, n.created_at, n.read_at, p.name, p.xp, p.visible
+      FROM notifications n LEFT JOIN profiles p ON p.user_id = n.from_user
+      WHERE n.user_id = ${userId} ORDER BY n.created_at DESC LIMIT ${limit}`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString(), read: !!r.read_at })),
+    unreadCount: async (userId) => (await sql`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${userId} AND read_at IS NULL`)[0].n,
+    markRead: (userId) => sql`UPDATE notifications SET read_at = now() WHERE user_id = ${userId} AND read_at IS NULL`,
+    latestUnread: async (userId) => one(sql`
+      SELECT n.kind, p.name, p.visible FROM notifications n LEFT JOIN profiles p ON p.user_id = n.from_user
+      WHERE n.user_id = ${userId} AND n.read_at IS NULL ORDER BY n.created_at DESC LIMIT 1`),
+    pushAdd: async (userId, endpoint) => {
+      await sql`INSERT INTO push_subs (endpoint, user_id) VALUES (${endpoint}, ${userId}) ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id`;
+      await sql`DELETE FROM push_subs WHERE user_id = ${userId} AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 5)`;
+    },
+    pushRemove: (endpoint) => sql`DELETE FROM push_subs WHERE endpoint = ${endpoint}`,
+    pushList: async (userId) => (await sql`SELECT endpoint FROM push_subs WHERE user_id = ${userId}`).map((r) => r.endpoint),
+    pushCount: async () => (await sql`SELECT count(*)::int AS n FROM push_subs`)[0].n,
     certifiedProgress: async (limit = 2000) => (await sql`SELECT p.user_id AS id, u.username, p.data FROM progress p JOIN users u ON u.id = p.user_id WHERE p.data::jsonb ? 'cert' LIMIT ${limit}`)
       .map((r) => ({ user: { id: r.id, username: r.username }, data: typeof r.data === 'string' ? JSON.parse(r.data) : r.data })),
     allProgress: async (limit = 5000) => (await sql`SELECT data FROM progress LIMIT ${limit}`).map((r) => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data)),

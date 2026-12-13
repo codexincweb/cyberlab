@@ -13,6 +13,7 @@ import * as be from './auth/backend.js';
 import { rankBadge } from './rankavatar.js';
 import { COMING_SOON } from './comingsoon.js';
 import { communityCard, rankLadder } from './social.js';
+import { bellLink } from './notify.js';
 import { canInstall, install, isIOS, isStandalone } from './pwa.js';
 
 const levelBar = (lv) => (lv.maxed ? progressBar(1, 1) : progressBar(lv.xp - lv.lo, lv.hi - lv.lo));
@@ -269,7 +270,7 @@ export function profileView(root, cleanup) {
     const nameIn = h('input', { class: 'input grow', type: 'text', maxlength: '40', placeholder: 'Your name (optional)', 'aria-label': 'Your name', value: s.name });
     const backup = h('textarea', { class: 'input', rows: '3', 'aria-label': 'Backup data', placeholder: 'Paste a backup here to restore it…' });
     wrap.append(
-      h('h1', {}, 'Profile'),
+      h('div', { class: 'row between' }, h('h1', {}, 'Profile'), account().user ? bellLink() : null),
       h('div', { class: 'card stack' },
         h('div', { class: 'rank' },
           rankBadge(lv.level, 76),
