@@ -96,11 +96,11 @@ export function signinScreen(ctx) {
   ctx.flash = '';
   const email = field('Email address', { type: 'email', autocomplete: 'username', inputmode: 'email' });
   const pw = passField({ label: 'Password', id: 'si-pw', autocomplete: 'current-password' });
-  const remember = h('input', { type: 'checkbox', id: 'remember' });
+  const remember = h('input', { type: 'checkbox', id: 'remember', checked: true });
   const submit = h('button', { class: 'btn primary block', type: 'submit' }, 'Sign in');
   const form = h('form', { class: 'stack', novalidate: true, autocomplete: 'on' },
     email, pw.node,
-    h('label', { class: 'check small muted', for: 'remember' }, remember, ' Keep me signed in on this device (leave off on shared computers)'),
+    h('label', { class: 'check small muted', for: 'remember' }, remember, ' Keep me signed in on this device (untick on a shared phone or computer)'),
     err, lock, submit,
     h('div', { class: 'row between small' }, link('Forgot password?', () => ctx.nav('forgot')), link('Create account', () => ctx.nav('signup'))));
   form.addEventListener('submit', async (ev) => {

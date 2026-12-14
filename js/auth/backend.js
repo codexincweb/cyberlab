@@ -71,7 +71,7 @@ function loadGis() {
   }));
 }
 
-export async function signInGoogle() {
+export async function signInGoogle(remember = true) {
   await loadGis();
   const code = await new Promise((resolve, reject) => {
     const client = window.google.accounts.oauth2.initCodeClient({
@@ -83,7 +83,7 @@ export async function signInGoogle() {
     });
     client.requestCode();
   });
-  return (await call('auth/google', { method: 'POST', body: { code } })).user;
+  return (await call('auth/google', { method: 'POST', body: { code, remember: remember !== false } })).user;
 }
 
 export async function signInEmail(email, password, remember) {

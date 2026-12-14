@@ -26,6 +26,8 @@ export function createNeonRepo(url) {
       SELECT u.id, u.email, u.username, u.google_sub, u.email_verified
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ${tokenHash} AND s.expires_at > now()`),
+    /** Pushes a long-lived session's expiry forward. Short (12 hour) sessions are left alone. Returns true when renewed. */
+    touchSession: async (tokenHash, expiresAt) => !!(await one(sql`UPDATE sessions SET expires_at = ${expiresAt} WHERE token_hash = ${tokenHash} AND expires_at > now() + interval '13 hours' AND expires_at < ${expiresAt}::timestamptz - interval '1 day' RETURNING 1 AS ok`)),
     deleteSession: (tokenHash) => sql`DELETE FROM sessions WHERE token_hash = ${tokenHash}`,
     deleteUserSessions: (userId) => sql`DELETE FROM sessions WHERE user_id = ${userId}`,
     purgeExpired: async () => { await sql`DELETE FROM sessions WHERE expires_at < now()`; await sql`DELETE FROM email_tokens WHERE expires_at < now()`; await sql`DELETE FROM rate_hits WHERE reset_at < now()`; },

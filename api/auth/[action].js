@@ -34,6 +34,8 @@ const actions = {
     const tok = parseCookies(req.headers.cookie)[COOKIE];
     const user = tok ? await repo().getSessionUser(sha256(tok)) : null;
     if (!user) return bad(res, 401, 'unauthorized');
+    // Sliding sign-in: a student who keeps using the app stays signed in. Renewed at most once a day, and only for "keep me signed in" sessions.
+    if (await repo().touchSession(sha256(tok), new Date(Date.now() + 30 * 24 * HOUR))) res.setHeader('Set-Cookie', sessionCookie(req, tok, true));
     return res.status(200).json({ user: await view(user) });
   },
 
@@ -84,7 +86,7 @@ const actions = {
     if (!user || !good) return bad(res, 401, 'invalid_credentials');
     if (!user.email_verified) return bad(res, 403, 'unverified', { email: em });
     await repo().clearHits(key);
-    await startSession(req, res, user, !!remember);
+    await startSession(req, res, user, remember !== false); // stay signed in unless the student unticked the box
     return res.status(200).json({ user: await view(user) });
   },
 
@@ -106,7 +108,7 @@ const actions = {
         if (!user) return bad(res, 409, 'conflict');
       }
     }
-    await startSession(req, res, user, false);
+    await startSession(req, res, user, (req.body || {}).remember !== false);
     return res.status(200).json({ user: await view(user) });
   },
 

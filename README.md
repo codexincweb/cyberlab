@@ -274,3 +274,6 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - Icon badge: the unread count is set on the installed app icon with the Badging API (`js/notify.js`, and in `sw.js` when a push arrives). Android may show a dot instead of a number, and it only works for the installed app.
 - "Turn on alerts" pop-up (`maybeAskForAlerts`): shown a few seconds after opening the app, at most 3 times, 3 days apart, never inside a lab. Browsers do not allow notifications to be switched on without the person tapping Allow.
 - Students on a version older than v29 get automatic updates only after they open the app once or twice more; after that it is automatic.
+
+## Staying signed in
+Sign-in lasts 30 days by default (email and Google). The cookie is renewed while the app is used. Students only get a short 12-hour session if they untick "Keep me signed in" on the sign-in screen.

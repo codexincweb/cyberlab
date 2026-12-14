@@ -27,6 +27,7 @@ export function createMemoryRepo() {
     linkGoogle: async (id, sub) => { const u = users.get(id); u.google_sub = sub; u.email_verified = true; },
     setPassword: async (id, h) => { users.get(id).pw_hash = h; },
     createSession: async (h, userId, exp) => { sessions.set(h, { userId, exp: new Date(exp).getTime() }); },
+    touchSession: async (h, exp) => { const s = sessions.get(h); const e = new Date(exp).getTime(); if (!s || s.exp < Date.now() + 13 * 3600000 || s.exp >= e - 86400000) return false; s.exp = e; return true; },
     getSessionUser: async (h) => { const s = sessions.get(h); if (!s || s.exp < Date.now()) return null; return pub(users.get(s.userId)); },
     deleteSession: async (h) => { sessions.delete(h); },
     deleteUserSessions: async (id) => { for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k); },
