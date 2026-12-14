@@ -1,5 +1,5 @@
 // Offline support. Bump VERSION whenever you change any file so phones fetch the update.
-const VERSION = 'cyberlab-v30';
+const VERSION = 'cyberlab-v31';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
@@ -38,11 +38,12 @@ self.addEventListener('fetch', (e) => {
 // Push: the server sends an empty "wake up". We ask it what to show, so no personal text goes through the push service.
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
-    let body = 'You have a new notification.';
+    let body = 'You have a new notification.'; let count = 0;
     try {
       const r = await fetch('/api/social?action=latest', { cache: 'no-store' });
-      if (r.ok) { const j = await r.json(); if (j && j.item && j.item.text) body = j.item.text; }
+      if (r.ok) { const j = await r.json(); if (j && j.item && j.item.text) body = j.item.text; count = Number(j && j.unread) || 0; }
     } catch { /* offline: show the generic text */ }
+    try { if (count > 0 && self.navigator && self.navigator.setAppBadge) await self.navigator.setAppBadge(count); } catch { /* badge is a bonus */ }
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     wins.forEach((w) => w.postMessage({ type: 'cyberlab-push' }));
     await self.registration.showNotification('CyberLab', { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'cyberlab-social', renotify: true, data: { url: './#/notifications' } });

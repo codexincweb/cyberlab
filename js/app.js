@@ -9,14 +9,14 @@ import { payView } from './payview.js';
 import { adminView } from './adminview.js';
 import { leaderboardView } from './leaderboard.js';
 import { needsPay } from './auth/session.js';
-import { registerServiceWorker } from './pwa.js';
+import { registerServiceWorker, onUpdateReady } from './pwa.js';
 import { APP } from './config.js';
 import { startSession, account } from './auth/session.js';
 import { startAnalytics } from './analytics.js';
 import { startInfo } from './info.js';
 import { deleteView } from './deleteview.js';
 import { peopleView, publicProfileView } from './social.js';
-import { notificationsView, watchUnread } from './notify.js';
+import { notificationsView, watchUnread, maybeAskForAlerts } from './notify.js';
 
 registerLabs(LABS);
 
@@ -84,8 +84,22 @@ function boot() {
   }
   window.addEventListener('hashchange', render);
   render();
-  if (account().user) watchUnread(tabbar.querySelector('a[data-href="#/profile"]'));
+  if (account().user) {
+    watchUnread(tabbar.querySelector('a[data-href="#/profile"]'));
+    // Ask once things have settled, and never in the middle of a lab.
+    setTimeout(() => { if (!/^#\/(lab|learn|certificate|delete)/.test(location.hash)) maybeAskForAlerts(); }, window.__cyberlabAskDelay ?? 8000);
+  }
 }
+
+// A new version took over in the background: tell the student, and switch to it when they move to another page.
+onUpdateReady(() => {
+  if (document.querySelector('[data-update]')) return;
+  const bar = h('div', { class: 'sheetbar update', 'data-update': '', role: 'status' },
+    h('div', { class: 'grow' }, h('b', {}, 'A new version is ready'), h('p', { class: 'small muted' }, 'Tap Update to get the latest CyberLab. It also updates by itself when you open another page.')),
+    h('button', { class: 'btn small primary', type: 'button', 'data-update-now': '', onClick: () => location.reload() }, 'Update'));
+  document.body.append(bar);
+  window.addEventListener('hashchange', () => location.reload(), { once: true });
+});
 
 registerServiceWorker();
 startAnalytics();

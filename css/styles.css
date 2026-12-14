@@ -463,3 +463,8 @@ body.info-open{overflow:hidden}
 .tabbar a.has-dot{position:relative}.tabbar a.has-dot::after{content:"";position:absolute;top:6px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px var(--bg,#050a14)}
 .prow.notif.new{background:color-mix(in srgb,var(--accent) 8%,transparent);border-left:3px solid var(--accent);padding-left:9px;border-radius:8px}
 .prow.notif a{color:inherit;text-decoration:none}
+
+/* v29: update bar and the "turn on alerts" pop-up */
+.sheetbar{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;background:#0f1b27;border:1px solid var(--accent);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.55);animation:rise .25s ease-out}
+.sheetbar p{margin:2px 0 0}.sheetbar.update{flex-direction:row;align-items:center;gap:12px}
+.sheetbar.update ~ .sheetbar:not(.update){bottom:calc(190px + env(safe-area-inset-bottom))}

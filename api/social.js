@@ -52,7 +52,7 @@ export default async function handler(req, res) {
         }
         case 'latest': {
           const n = await repo().latestUnread(user.id);
-          return res.status(200).json({ ok: true, item: n ? { text: textFor(n.kind, n.visible === false ? null : n.name) } : null });
+          return res.status(200).json({ ok: true, unread: await repo().unreadCount(user.id), item: n ? { text: textFor(n.kind, n.visible === false ? null : n.name) } : null });
         }
         case 'pushkey': { const st = vapidStatus(); return res.status(200).json(st.ok ? { ok: true, key: st.cfg.pub } : { ok: true, key: null, reason: st.reason, detail: st.detail || null }); }
         case 'me': {

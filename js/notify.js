@@ -5,12 +5,21 @@ import { rankAvatar } from './rankavatar.js';
 import { ago } from './social.js';
 import * as be from './auth/backend.js';
 
+/** Number on the app icon, like WhatsApp. Works for the installed app on phones and desktops that support it. */
+function setIconBadge(n) {
+  try {
+    if (n > 0 && 'setAppBadge' in navigator) navigator.setAppBadge(n).catch(() => {});
+    else if (n === 0 && 'clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
+  } catch { /* not supported */ }
+}
+
 // ---- unread count shared by the bell and the Profile tab dot ----
 let unread = 0;
 const watchers = new Set();
 const bells = new Set();
 const setUnread = (n) => {
   unread = Math.max(0, Number(n) || 0);
+  setIconBadge(unread);
   watchers.forEach((f) => f(unread));
   for (const b of [...bells]) { if (b.el.isConnected) b.paint(unread); else bells.delete(b); } // a bell from an earlier repaint is dropped
 };
@@ -129,4 +138,33 @@ function followBack(from) {
     try { await be.socialDo('follow', { id: from.id }); b.textContent = 'Following'; b.classList.remove('primary'); } catch { b.disabled = false; toast('Could not follow. Try again.', 'bad'); }
   });
   return b;
+}
+
+// ---- the "turn on alerts" pop-up ----
+// Browsers never allow an app to switch notifications on by itself: the person must tap Allow.
+// So we ask kindly, at a calm moment, explain why, and only show the browser prompt after they tap our button.
+const ASK_KEY = 'cyberlab.alertsAsk';
+const readAsk = () => { try { return JSON.parse(localStorage.getItem(ASK_KEY)) || { n: 0, last: 0 }; } catch { return { n: 0, last: 0 }; } };
+const writeAsk = (v) => { try { localStorage.setItem(ASK_KEY, JSON.stringify(v)); } catch { /* private mode */ } };
+
+export async function maybeAskForAlerts(now = Date.now()) {
+  try {
+    const a = readAsk();
+    if (a.n >= 3 || now - a.last < 3 * 86400000) return false;      // at most 3 times, 3 days apart
+    if (!pushSupported() || (await pushState()) !== 'off') return false;
+    const { key } = await be.socialGet({ action: 'pushkey' });
+    if (!key) return false;
+    if (document.querySelector('[data-ask]')) return false;
+    const close = () => bar.remove();
+    const bar = h('div', { class: 'sheetbar', 'data-ask': '', role: 'dialog', 'aria-label': 'Turn on alerts' },
+      h('div', { class: 'row' }, h('div', { class: 'ico' }, icon('bell', 22)), h('div', { class: 'grow' }, h('b', {}, 'Never miss a follow'), h('p', { class: 'small muted' }, 'Turn on alerts and CyberLab tells you the moment someone follows you or cheers you on.'))),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small primary', type: 'button', 'data-ask-yes': '', onClick: async () => {
+          writeAsk({ n: 99, last: Date.now() }); close();
+          try { const r = await enablePush(); if (r === 'on') toast('Alerts are on', 'ok'); else if (r === 'blocked') toast('Notifications are blocked. Allow them in your browser settings.', 'bad'); else if (r === 'unavailable') toast(pushProblem(), 'bad'); } catch { toast('Could not turn on alerts. Try again from Notifications.', 'bad'); }
+        } }, 'Turn on alerts'),
+        h('button', { class: 'btn small', type: 'button', 'data-ask-no': '', onClick: () => { writeAsk({ n: a.n + 1, last: Date.now() }); close(); } }, 'Not now')));
+    document.body.append(bar);
+    return true;
+  } catch { return false; }
 }

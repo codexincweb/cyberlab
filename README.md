@@ -268,3 +268,9 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - **Run `db/schema.sql` again in Neon** (tables: notifications, push_subs).
 - Make a key pair (no install needed):
   `node -e "const c=require('crypto');const k=c.generateKeyPairSync('ec',{namedCurve:'P-256'}).privateKey.export({format:'jwk'});const b=s=>Buffer.from(s,'base64url');console.log('VAPID_PUBLIC_KEY='+Buffer.concat([Buffer.from([4]),b(k.x),b(k.y)]).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+k.d)"`
+
+## v29: automatic updates, icon badge, alerts pop-up
+- `sw.js` VERSION must change with every release. The app now re-checks for a new version whenever it comes back on screen and every 30 minutes. When the new version takes over, a bar says "A new version is ready" with an Update button, and the page reloads by itself on the next page change (`js/pwa.js`, `js/app.js`).
+- Icon badge: the unread count is set on the installed app icon with the Badging API (`js/notify.js`, and in `sw.js` when a push arrives). Android may show a dot instead of a number, and it only works for the installed app.
+- "Turn on alerts" pop-up (`maybeAskForAlerts`): shown a few seconds after opening the app, at most 3 times, 3 days apart, never inside a lab. Browsers do not allow notifications to be switched on without the person tapping Allow.
+- Students on a version older than v29 get automatic updates only after they open the app once or twice more; after that it is automatic.
