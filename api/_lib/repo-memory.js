@@ -129,7 +129,7 @@ export function createMemoryRepo() {
     cheer: async (from, to, day) => { const k = `${from}|${to}|${day}`; if (cheerM.has(k)) return false; cheerM.add(k); return true; },
     cheeredToday: async (from, to, day) => cheerM.has(`${from}|${to}|${day}`),
     addActivity: async (userId, kind, label) => { actM.unshift({ id: ++actId, user_id: userId, kind, label, created_at: new Date().toISOString() }); actM = actM.slice(0, 500); },
-    feed: async (me, all, limit) => { const mine = new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])); return actM.filter((a) => { const p = profM.get(a.user_id); return p && p.visible && (all || mine.has(a.user_id)); }).slice(0, limit).map((a) => ({ ...a, name: profM.get(a.user_id).name, xp: profM.get(a.user_id).xp })); },
+    feed: async (me, all, limit) => { const mine = new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])); return actM.filter((a) => { if (Date.now() - new Date(a.created_at).getTime() > 86400000) return false; const p = profM.get(a.user_id); return p && p.visible && (all || mine.has(a.user_id)); }).slice(0, limit).map((a) => ({ ...a, name: profM.get(a.user_id).name, xp: profM.get(a.user_id).xp })); },
     socialTotals: async () => ({ public_profiles: [...profM.values()].filter((p) => p.visible).length, hidden_profiles: [...profM.values()].filter((p) => !p.visible).length, follows: followM.size, cheers: cheerM.size }),
 
     // ---------- notifications ----------

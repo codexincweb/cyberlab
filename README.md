@@ -275,5 +275,8 @@ Two boards, both top 20 by XP, showing the profile name a student set (or their 
 - "Turn on alerts" pop-up (`maybeAskForAlerts`): shown a few seconds after opening the app, at most 3 times, 3 days apart, never inside a lab. Browsers do not allow notifications to be switched on without the person tapping Allow.
 - Students on a version older than v29 get automatic updates only after they open the app once or twice more; after that it is automatic.
 
+## Activity feed
+People-tab activity only shows the last 24 hours; older rows are deleted automatically.
+
 ## Staying signed in
 Sign-in lasts 30 days by default (email and Google). The cookie is renewed while the app is used. Students only get a short 12-hour session if they untick "Keep me signed in" on the sign-in screen.

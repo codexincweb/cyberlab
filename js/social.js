@@ -92,7 +92,7 @@ export function peopleView(root, cleanup) {
           h('a', { href: `#/u/${e.user.id}` }, rankAvatar(lv.level, 38)),
           h('div', { class: 'grow' }, h('a', { href: `#/u/${e.user.id}` }, e.user.name), ' ', eventText(e), h('div', { class: 'small muted' }, ago(e.at))),
           e.user.id !== myId() ? cheerButton(e.user.id, false) : null);
-      }) : [h('p', { class: 'muted' }, asked === 'following' ? 'Nothing yet. Follow a few students below and their milestones will show up here.' : 'No activity yet. Finish a lab or reach a new rank and you will be the first.')]));
+      }) : [h('p', { class: 'muted' }, asked === 'following' ? 'Nothing in the last 24 hours. Follow a few students below and their new milestones will show up here.' : 'No activity in the last 24 hours. Finish a lab or reach a new rank and you will be the first.')]));
     } catch { if (my === seq) feedBox.replaceChildren(offline()); }
   }
   async function loadPeople() {

@@ -169,11 +169,11 @@ export function createNeonRepo(url) {
     cheeredToday: async (from, to, day) => !!(await one(sql`SELECT 1 AS ok FROM cheers WHERE from_user = ${from} AND to_user = ${to} AND day = ${day}`)),
     addActivity: async (userId, kind, label) => {
       await sql`INSERT INTO activity (user_id, kind, label) VALUES (${userId}, ${kind}, ${label})`;
-      if (Math.random() < 0.03) await sql`DELETE FROM activity WHERE created_at < now() - interval '60 days'`;
+      if (Math.random() < 0.03) await sql`DELETE FROM activity WHERE created_at < now() - interval '2 days'`;
     },
     feed: async (me, all, limit) => (await sql`
       SELECT a.id, a.user_id, a.kind, a.label, a.created_at, p.name, p.xp FROM activity a JOIN profiles p ON p.user_id = a.user_id
-      WHERE p.visible AND (${all}::boolean OR a.user_id IN (SELECT followee FROM follows WHERE follower = ${me}))
+      WHERE a.created_at > now() - interval '24 hours' AND p.visible AND (${all}::boolean OR a.user_id IN (SELECT followee FROM follows WHERE follower = ${me}))
       ORDER BY a.created_at DESC LIMIT ${limit}`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
     socialTotals: async () => (await sql`SELECT (SELECT count(*)::int FROM profiles WHERE visible) AS public_profiles, (SELECT count(*)::int FROM profiles WHERE NOT visible) AS hidden_profiles, (SELECT count(*)::int FROM follows) AS follows, (SELECT count(*)::int FROM cheers) AS cheers`)[0],
 
