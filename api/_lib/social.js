@@ -46,7 +46,7 @@ export const hiddenAmong = (ids) => repo().hiddenAmong(ids.filter((i) => i && UU
 
 const card = (r, following) => ({ id: r.user_id, name: r.name, xp: r.xp, following: following.has(r.user_id) });
 
-async function ensureProfile(id) {
+export async function ensureProfile(id) {
   let row = await repo().profileGet(id);
   if (row) return row;
   const user = await repo().findUserById(id);

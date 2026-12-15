@@ -170,3 +170,62 @@ CREATE TABLE IF NOT EXISTS push_subs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS push_subs_user_idx ON push_subs(user_id);
+
+-- Squads (v33): teams, weekly race, squad chat and squad-vs-squad battles. Safe to run again.
+CREATE TABLE IF NOT EXISTS squads (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name       text NOT NULL,
+  motto      text NOT NULL DEFAULT '',
+  color      text NOT NULL DEFAULT '#38bdf8',
+  open       boolean NOT NULL DEFAULT true,
+  leader     uuid NOT NULL,
+  code       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS squads_name_idx ON squads (lower(name));
+CREATE UNIQUE INDEX IF NOT EXISTS squads_code_idx ON squads (code);
+CREATE TABLE IF NOT EXISTS squad_members (
+  user_id   uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  squad_id  uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+  slot      smallint NOT NULL DEFAULT 0,
+  joined_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS squad_members_squad_idx ON squad_members (squad_id);
+CREATE TABLE IF NOT EXISTS squad_messages (
+  id         bigserial PRIMARY KEY,
+  squad_id   uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS squad_messages_idx ON squad_messages (squad_id, id DESC);
+CREATE TABLE IF NOT EXISTS squad_reacts (
+  msg_id  bigint NOT NULL REFERENCES squad_messages(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind    text NOT NULL,
+  PRIMARY KEY (msg_id, user_id, kind)
+);
+CREATE TABLE IF NOT EXISTS battles (
+  id         bigserial PRIMARY KEY,
+  a_squad    uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+  b_squad    uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+  challenge  text NOT NULL DEFAULT '',
+  status     text NOT NULL DEFAULT 'pending',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  starts_at  timestamptz,
+  ends_at    timestamptz,
+  winner     uuid,
+  a_score    integer NOT NULL DEFAULT 0,
+  b_score    integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS battles_a_idx ON battles (a_squad);
+CREATE INDEX IF NOT EXISTS battles_b_idx ON battles (b_squad);
+CREATE TABLE IF NOT EXISTS battle_findings (
+  battle_id  bigint NOT NULL REFERENCES battles(id) ON DELETE CASCADE,
+  squad_id   uuid NOT NULL,
+  user_id    uuid REFERENCES users(id) ON DELETE SET NULL,
+  finding    text NOT NULL,
+  points     integer NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (battle_id, squad_id, finding)
+);

@@ -280,3 +280,10 @@ People-tab activity only shows the last 24 hours; older rows are deleted automat
 
 ## Staying signed in
 Sign-in lasts 30 days by default (email and Google). The cookie is renewed while the app is used. Students only get a short 12-hour session if they untick "Keep me signed in" on the sign-in screen.
+
+## Squads (v33)
+Run the "Squads (v33)" block of `db/schema.sql` in the Neon SQL editor once (tables: squads, squad_members, squad_messages, squad_reacts, battles, battle_findings). No new Vercel function: squads use `api/social.js` (actions `sq_*`, `bt_*`) and `api/_lib/squads.js`.
+- Squads of 1 to 8; one squad per student; open or invite-only (invite link carries a secret code).
+- Weekly race = sum of members' weekly XP (Lagos week, resets Monday).
+- Battles need 3+ members on both sides, last 3 days, same fictional profile for both squads. Challenges live in `api/_lib/challenges.js`; add more profiles there (answers never leave the server). First squad to collect every point wins at once; otherwise higher score at the end wins, ties go to whoever got there first.
+- Squad chat: 300 characters, 7-day history, leaders can delete messages.

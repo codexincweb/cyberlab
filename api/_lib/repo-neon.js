@@ -8,6 +8,8 @@ export function createNeonRepo(url) {
     return (await driver)(strings, ...vals);
   };
   const one = async (p) => (await p)[0] || null;
+  const iso = (v) => (v ? new Date(v).toISOString() : null);
+  const btRow = (r) => ({ ...r, id: Number(r.id), created_at: iso(r.created_at), starts_at: iso(r.starts_at), ends_at: iso(r.ends_at) });
   return {
     findUserByEmail: (email) => one(sql`SELECT id, email, username, pw_hash, google_sub, email_verified FROM users WHERE email = ${email}`),
     findUserByGoogle: (sub) => one(sql`SELECT id, email, username, pw_hash, google_sub, email_verified FROM users WHERE google_sub = ${sub}`),
@@ -176,6 +178,59 @@ export function createNeonRepo(url) {
       WHERE a.created_at > now() - interval '24 hours' AND p.visible AND (${all}::boolean OR a.user_id IN (SELECT followee FROM follows WHERE follower = ${me}))
       ORDER BY a.created_at DESC LIMIT ${limit}`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
     socialTotals: async () => (await sql`SELECT (SELECT count(*)::int FROM profiles WHERE visible) AS public_profiles, (SELECT count(*)::int FROM profiles WHERE NOT visible) AS hidden_profiles, (SELECT count(*)::int FROM follows) AS follows, (SELECT count(*)::int FROM cheers) AS cheers`)[0],
+
+    // ---------- squads ----------
+    sqCreate: async ({ name, motto, color, open, leader, code }) => {
+      const r = await one(sql`INSERT INTO squads (name, motto, color, open, leader, code) VALUES (${name}, ${motto}, ${color}, ${open}, ${leader}, ${code}) ON CONFLICT DO NOTHING RETURNING id`);
+      if (!r) return null;
+      const ok = await one(sql`INSERT INTO squad_members (user_id, squad_id, slot) VALUES (${leader}, ${r.id}, 0) ON CONFLICT DO NOTHING RETURNING 1 AS ok`);
+      if (!ok) { await sql`DELETE FROM squads WHERE id = ${r.id}`; return null; }
+      return r.id;
+    },
+    sqGet: (id) => one(sql`SELECT id, name, motto, color, open, leader, code, created_at FROM squads WHERE id = ${id}`),
+    sqByCode: (code) => one(sql`SELECT id, name, motto, color, open, leader, code, created_at FROM squads WHERE code = ${code}`),
+    sqNameTaken: async (name) => !!(await one(sql`SELECT 1 AS ok FROM squads WHERE lower(name) = ${name.toLowerCase()}`)),
+    sqOf: (userId) => one(sql`SELECT squad_id, slot FROM squad_members WHERE user_id = ${userId}`),
+    sqMembers: async (id, week) => (await sql`
+      SELECT m.user_id, m.slot, m.joined_at, p.name, p.xp, p.visible, COALESCE(w.xp, 0)::int AS week_xp
+      FROM squad_members m LEFT JOIN profiles p ON p.user_id = m.user_id LEFT JOIN weekly w ON w.user_id = m.user_id AND w.week = ${week}
+      WHERE m.squad_id = ${id} ORDER BY m.joined_at ASC`).map((r) => ({ ...r, name: r.name || 'Student', xp: r.xp || 0, visible: r.visible !== false, joined_at: new Date(r.joined_at).toISOString() })),
+    sqCount: async (id) => (await sql`SELECT count(*)::int AS n FROM squad_members WHERE squad_id = ${id}`)[0].n,
+    sqJoin: async (id, userId, slot) => !!(await one(sql`INSERT INTO squad_members (user_id, squad_id, slot) VALUES (${userId}, ${id}, ${slot}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`)),
+    sqLeave: (userId) => sql`DELETE FROM squad_members WHERE user_id = ${userId}`,
+    sqSetLeader: (id, userId) => sql`UPDATE squads SET leader = ${userId} WHERE id = ${id}`,
+    sqUpdate: (id, motto, color, open) => sql`UPDATE squads SET motto = ${motto}, color = ${color}, open = ${open} WHERE id = ${id}`,
+    sqDelete: (id) => sql`DELETE FROM squads WHERE id = ${id}`,
+    sqList: async (q, limit, week) => sql`
+      SELECT s.id, s.name, s.motto, s.color, s.open, s.leader,
+        (SELECT count(*)::int FROM squad_members m WHERE m.squad_id = s.id) AS members,
+        COALESCE((SELECT sum(w.xp)::int FROM squad_members m JOIN weekly w ON w.user_id = m.user_id AND w.week = ${week} WHERE m.squad_id = s.id), 0) AS week_xp
+      FROM squads s WHERE ${q} = '' OR lower(s.name) LIKE ${'%' + q + '%'}
+      ORDER BY week_xp DESC, members DESC, s.created_at ASC LIMIT ${limit}`,
+    sqMsgAdd: async (squadId, userId, body) => {
+      const r = await one(sql`INSERT INTO squad_messages (squad_id, user_id, body) VALUES (${squadId}, ${userId}, ${body}) RETURNING id`);
+      if (Math.random() < 0.03) await sql`DELETE FROM squad_messages WHERE created_at < now() - interval '7 days'`;
+      return r.id;
+    },
+    sqMsgs: async (squadId, limit) => (await sql`
+      SELECT * FROM (SELECT g.id, g.user_id, g.body, g.created_at, p.name, p.xp, p.visible FROM squad_messages g LEFT JOIN profiles p ON p.user_id = g.user_id
+        WHERE g.squad_id = ${squadId} ORDER BY g.id DESC LIMIT ${limit}) t ORDER BY id ASC`).map((r) => ({ ...r, id: Number(r.id), created_at: new Date(r.created_at).toISOString() })),
+    sqMsgGet: async (id) => { const r = await one(sql`SELECT id, squad_id, user_id FROM squad_messages WHERE id = ${id}`); return r ? { ...r, id: Number(r.id) } : null; },
+    sqMsgDelete: (id) => sql`DELETE FROM squad_messages WHERE id = ${id}`,
+    sqReactToggle: async (msgId, userId, kind) => {
+      const gone = await one(sql`DELETE FROM squad_reacts WHERE msg_id = ${msgId} AND user_id = ${userId} AND kind = ${kind} RETURNING 1 AS ok`);
+      if (!gone) await sql`INSERT INTO squad_reacts (msg_id, user_id, kind) VALUES (${msgId}, ${userId}, ${kind}) ON CONFLICT DO NOTHING`;
+    },
+    sqReacts: async (ids) => (ids.length ? (await sql`SELECT msg_id, user_id, kind FROM squad_reacts WHERE msg_id = ANY(${ids})`).map((r) => ({ ...r, msg_id: Number(r.msg_id) })) : []),
+    btCreate: async (a, b) => Number((await one(sql`INSERT INTO battles (a_squad, b_squad) VALUES (${a}, ${b}) RETURNING id`)).id),
+    btGet: async (id) => { const r = await one(sql`SELECT * FROM battles WHERE id = ${id}`); return r ? btRow(r) : null; },
+    btFor: async (squadId, limit) => (await sql`SELECT * FROM battles WHERE a_squad = ${squadId} OR b_squad = ${squadId} ORDER BY id DESC LIMIT ${limit}`).map(btRow),
+    btStart: async (id, challenge, startsAt, endsAt) => !!(await one(sql`UPDATE battles SET status = 'active', challenge = ${challenge}, starts_at = ${startsAt}, ends_at = ${endsAt} WHERE id = ${id} AND status = 'pending' RETURNING 1 AS ok`)),
+    btClose: async (id, status) => !!(await one(sql`UPDATE battles SET status = ${status} WHERE id = ${id} AND status = 'pending' RETURNING 1 AS ok`)),
+    btFinish: async (id, winner, a, b) => !!(await one(sql`UPDATE battles SET status = 'done', winner = ${winner}, a_score = ${a}, b_score = ${b} WHERE id = ${id} AND status = 'active' RETURNING 1 AS ok`)),
+    btFindingAdd: async (battleId, squadId, userId, finding, points) => !!(await one(sql`INSERT INTO battle_findings (battle_id, squad_id, user_id, finding, points) VALUES (${battleId}, ${squadId}, ${userId}, ${finding}, ${points}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`)),
+    btFindings: async (battleId) => (await sql`SELECT f.squad_id, f.user_id, f.finding, f.points, f.created_at, p.name FROM battle_findings f LEFT JOIN profiles p ON p.user_id = f.user_id WHERE f.battle_id = ${battleId} ORDER BY f.created_at ASC`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
+    btRecord: async (squadId) => (await sql`SELECT count(*) FILTER (WHERE winner = ${squadId})::int AS won, count(*) FILTER (WHERE winner IS NOT NULL AND winner <> ${squadId})::int AS lost, count(*) FILTER (WHERE winner IS NULL)::int AS drawn FROM battles WHERE status = 'done' AND (a_squad = ${squadId} OR b_squad = ${squadId})`)[0],
 
     // ---------- notifications ----------
     /** Adds a notification unless the same person already sent the same kind in the last 24 hours. Returns true when added. */

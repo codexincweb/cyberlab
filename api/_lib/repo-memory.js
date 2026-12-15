@@ -9,6 +9,7 @@ export function createMemoryRepo() {
   const wkM = new Map(); const hallM = new Map(); const goneM = [];
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0; let noteM = []; let noteId = 0; const pushM = new Map();
+  const sqM = new Map(); const sqMemM = new Map(); let sqMsgM = []; let sqMsgId = 0; const sqReactM = new Map(); let btM = []; let btId = 0; const btFindM = [];
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
@@ -65,7 +66,7 @@ export function createMemoryRepo() {
     wkMine: async (userId, week) => { const r = wkM.get('u:' + userId); return r && r.week === week ? r.xp : 0; },
     wkAll: () => [...wkM.values()],
     deleteUser: async (id) => {
-      users.delete(id); progress.delete(id); profM.delete(id); for (const k of [...followM]) if (k.split('|').includes(id)) followM.delete(k); for (const k of [...cheerM]) { const [a, b] = k.split('|'); if (a === id || b === id) cheerM.delete(k); } actM = actM.filter((a) => a.user_id !== id); noteM = noteM.filter((n) => n.user_id !== id && n.from_user !== id); for (const [e, v] of [...pushM]) if (v.userId === id) pushM.delete(e); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
+      sqMemM.delete(id); users.delete(id); progress.delete(id); profM.delete(id); for (const k of [...followM]) if (k.split('|').includes(id)) followM.delete(k); for (const k of [...cheerM]) { const [a, b] = k.split('|'); if (a === id || b === id) cheerM.delete(k); } actM = actM.filter((a) => a.user_id !== id); noteM = noteM.filter((n) => n.user_id !== id && n.from_user !== id); for (const [e, v] of [...pushM]) if (v.userId === id) pushM.delete(e); lbM.delete('u:' + id); wkM.delete('u:' + id); hallM.delete(id);
       for (const [k, v] of sessions) if (v.userId === id) sessions.delete(k);
       for (const [k, v] of tokens) if (v.userId === id || v.user_id === id) tokens.delete(k);
       for (const p of presenceM.values()) if (p.user_id === id) p.user_id = null;
@@ -131,6 +132,50 @@ export function createMemoryRepo() {
     addActivity: async (userId, kind, label) => { actM.unshift({ id: ++actId, user_id: userId, kind, label, created_at: new Date().toISOString() }); actM = actM.slice(0, 500); },
     feed: async (me, all, limit) => { const mine = new Set([...followM].filter((k) => k.startsWith(me + '|')).map((k) => k.split('|')[1])); return actM.filter((a) => { if (Date.now() - new Date(a.created_at).getTime() > 86400000) return false; const p = profM.get(a.user_id); return p && p.visible && (all || mine.has(a.user_id)); }).slice(0, limit).map((a) => ({ ...a, name: profM.get(a.user_id).name, xp: profM.get(a.user_id).xp })); },
     socialTotals: async () => ({ public_profiles: [...profM.values()].filter((p) => p.visible).length, hidden_profiles: [...profM.values()].filter((p) => !p.visible).length, follows: followM.size, cheers: cheerM.size }),
+
+    // ---------- squads ----------
+    sqCreate: async ({ name, motto, color, open, leader, code }) => {
+      if ([...sqM.values()].some((s) => s.name.toLowerCase() === name.toLowerCase()) || sqMemM.has(leader)) return null;
+      const id = randomUUID(); sqM.set(id, { id, name, motto, color, open, leader, code, created_at: new Date().toISOString() });
+      sqMemM.set(leader, { user_id: leader, squad_id: id, slot: 0, joined_at: new Date(++tick + Date.now()).toISOString() }); return id;
+    },
+    sqGet: async (id) => sqM.get(id) || null,
+    sqByCode: async (code) => [...sqM.values()].find((s) => s.code === code) || null,
+    sqNameTaken: async (name) => [...sqM.values()].some((s) => s.name.toLowerCase() === name.toLowerCase()),
+    sqOf: async (userId) => sqMemM.get(userId) || null,
+    sqMembers: async (id, week) => [...sqMemM.values()].filter((m) => m.squad_id === id).sort((a, b) => a.joined_at.localeCompare(b.joined_at)).map((m) => {
+      const p = profM.get(m.user_id); const w = wkM.get('u:' + m.user_id);
+      return { user_id: m.user_id, slot: m.slot, joined_at: m.joined_at, name: p ? p.name : 'Student', xp: p ? p.xp : 0, visible: p ? p.visible !== false : true, week_xp: w && w.week === week ? w.xp : 0 };
+    }),
+    sqCount: async (id) => [...sqMemM.values()].filter((m) => m.squad_id === id).length,
+    sqJoin: async (id, userId, slot) => { if (sqMemM.has(userId)) return false; sqMemM.set(userId, { user_id: userId, squad_id: id, slot, joined_at: new Date(++tick + Date.now()).toISOString() }); return true; },
+    sqLeave: async (userId) => { sqMemM.delete(userId); },
+    sqSetLeader: async (id, userId) => { const s = sqM.get(id); if (s) s.leader = userId; },
+    sqUpdate: async (id, motto, color, open) => { const s = sqM.get(id); if (s) Object.assign(s, { motto, color, open }); },
+    sqDelete: async (id) => {
+      sqM.delete(id); for (const [k, m] of sqMemM) if (m.squad_id === id) sqMemM.delete(k);
+      sqMsgM = sqMsgM.filter((m) => m.squad_id !== id); btM = btM.filter((b) => b.a_squad !== id && b.b_squad !== id);
+    },
+    sqList: async (q, limit, week) => [...sqM.values()].filter((s) => !q || s.name.toLowerCase().includes(q)).map((s) => {
+      const ms = [...sqMemM.values()].filter((m) => m.squad_id === s.id);
+      const week_xp = ms.reduce((t, m) => { const w = wkM.get('u:' + m.user_id); return t + (w && w.week === week ? w.xp : 0); }, 0);
+      return { id: s.id, name: s.name, motto: s.motto, color: s.color, open: s.open, leader: s.leader, members: ms.length, week_xp, t: s.created_at };
+    }).sort((a, b) => b.week_xp - a.week_xp || b.members - a.members || a.t.localeCompare(b.t)).slice(0, limit),
+    sqMsgAdd: async (squadId, userId, body) => { const id = ++sqMsgId; sqMsgM.push({ id, squad_id: squadId, user_id: userId, body, created_at: new Date().toISOString() }); return id; },
+    sqMsgs: async (squadId, limit) => sqMsgM.filter((m) => m.squad_id === squadId).slice(-limit).map((m) => { const p = profM.get(m.user_id); return { ...m, name: p ? p.name : 'Student', xp: p ? p.xp : 0, visible: p ? p.visible !== false : true }; }),
+    sqMsgGet: async (id) => sqMsgM.find((m) => m.id === id) || null,
+    sqMsgDelete: async (id) => { sqMsgM = sqMsgM.filter((m) => m.id !== id); sqReactM.delete(id); },
+    sqReactToggle: async (msgId, userId, kind) => { const k = `${userId}|${kind}`; const s = sqReactM.get(msgId) || new Set(); if (s.has(k)) s.delete(k); else s.add(k); sqReactM.set(msgId, s); },
+    sqReacts: async (ids) => ids.flatMap((id) => [...(sqReactM.get(id) || [])].map((k) => { const [user_id, kind] = k.split('|'); return { msg_id: id, user_id, kind }; })),
+    btCreate: async (a, b) => { const id = ++btId; btM.unshift({ id, a_squad: a, b_squad: b, challenge: '', status: 'pending', created_at: new Date().toISOString(), starts_at: null, ends_at: null, winner: null, a_score: 0, b_score: 0 }); return id; },
+    btGet: async (id) => btM.find((b) => b.id === id) || null,
+    btFor: async (squadId, limit) => btM.filter((b) => b.a_squad === squadId || b.b_squad === squadId).slice(0, limit),
+    btStart: async (id, challenge, startsAt, endsAt) => { const b = btM.find((x) => x.id === id); if (!b || b.status !== 'pending') return false; Object.assign(b, { status: 'active', challenge, starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString() }); return true; },
+    btClose: async (id, status) => { const b = btM.find((x) => x.id === id); if (!b || b.status !== 'pending') return false; b.status = status; return true; },
+    btFinish: async (id, winner, a, b2) => { const b = btM.find((x) => x.id === id); if (!b || b.status !== 'active') return false; Object.assign(b, { status: 'done', winner, a_score: a, b_score: b2 }); return true; },
+    btFindingAdd: async (battleId, squadId, userId, finding, points) => { if (btFindM.some((f) => f.battle_id === battleId && f.squad_id === squadId && f.finding === finding)) return false; btFindM.push({ battle_id: battleId, squad_id: squadId, user_id: userId, finding, points, created_at: new Date().toISOString() }); return true; },
+    btFindings: async (battleId) => btFindM.filter((f) => f.battle_id === battleId).map((f) => { const p = profM.get(f.user_id); return { ...f, name: p ? p.name : 'Student' }; }),
+    btRecord: async (squadId) => { const d = btM.filter((b) => b.status === 'done' && (b.a_squad === squadId || b.b_squad === squadId)); return { won: d.filter((b) => b.winner === squadId).length, lost: d.filter((b) => b.winner && b.winner !== squadId).length, drawn: d.filter((b) => !b.winner).length }; },
 
     // ---------- notifications ----------
     notifyOnce: async (to, kind, from) => {

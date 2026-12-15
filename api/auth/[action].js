@@ -1,5 +1,6 @@
 // One serverless function that handles every /api/auth/* call (keeps us far below Vercel's function limit).
 import { repo, googleExchange } from '../_lib/deps.js';
+import { removeMember } from '../_lib/squads.js';
 import { hashPassword, verifyPassword, sha256, newToken, parseCookies, COOKIE, sessionCookie, clearCookie, clientIp, sameOriginPost, appUrl } from '../_lib/security.js';
 import { sendVerifyEmail, sendResetEmail } from '../_lib/mail.js';
 import { passwordCheck, validEmail, validUsername, deleteCommand, deleteReasonText } from '../../js/auth/policy.js';
@@ -151,6 +152,7 @@ const actions = {
     if ((await repo().rateHit(`delacct:${clientIp(req)}`, 3600)) > 10) return bad(res, 429, 'too_many');
     if (typeof confirm !== 'string' || confirm.trim() !== deleteCommand(user.email)) return bad(res, 400, 'confirm_mismatch');
     await repo().recordDeletion(why);
+    try { await removeMember(user.id); } catch (e) { console.error('squad cleanup failed', e && e.message); }
     await repo().deleteUser(user.id);
     res.setHeader('Set-Cookie', clearCookie(req));
     return res.status(200).json({ ok: true });

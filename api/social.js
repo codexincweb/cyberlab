@@ -7,6 +7,7 @@ import { displayName } from './_lib/leaderboard.js';
 import { honestXp } from './_lib/xpcap.js';
 import { notifyUser, textFor } from './_lib/notify.js';
 import { vapidStatus, validEndpoint } from './_lib/push.js';
+import * as sq from './_lib/squads.js';
 
 async function userFrom(req) {
   const tok = parseCookies(req.headers.cookie)[COOKIE];
@@ -24,6 +25,16 @@ export default async function handler(req, res) {
       const q = req.query || {};
       const id = String(q.id || '');
       switch (q.action) {
+        case 'sq_home': return res.status(200).json({ ok: true, ...(await sq.home(user)) });
+        case 'sq_list': return res.status(200).json({ ok: true, list: await sq.list(user, String(q.q || '').toLowerCase().replace(/[^a-z0-9 _.-]/g, '').trim().slice(0, 20)) });
+        case 'sq_get': {
+          if (!UUID.test(id)) return bad(res, 404, 'not_found');
+          const p = await sq.squadPayload(user, id, String(q.code || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 12));
+          return p ? res.status(200).json({ ok: true, squad: p }) : bad(res, 404, 'not_found');
+        }
+        case 'sq_invite': { const p = await sq.squadByCode(user, q.code); return p ? res.status(200).json({ ok: true, squad: p }) : bad(res, 404, 'not_found'); }
+        case 'sq_chat': return res.status(200).json({ ok: true, ...(await sq.chat(user, id)) });
+        case 'bt_get': return res.status(200).json({ ok: true, battle: await sq.battle(user, q.id) });
         case 'people': return res.status(200).json({ ok: true, list: await people(user) });
         case 'search': {
           const term = String(q.q || '').toLowerCase().replace(/[^a-z0-9_. -]/g, '').trim().slice(0, 20);
@@ -75,6 +86,24 @@ export default async function handler(req, res) {
         await repo().profileSetVisible(user.id, b.visible);
         return res.status(200).json({ ok: true, visible: b.visible });
       }
+      if (typeof b.action === 'string' && /^(sq|bt)_/.test(b.action)) {
+        switch (b.action) {
+          case 'sq_create': return res.status(200).json({ ok: true, squad: await sq.create(user, b) });
+          case 'sq_join': return res.status(200).json({ ok: true, squad: await sq.join(user, b) });
+          case 'sq_leave': await sq.leave(user); return res.status(200).json({ ok: true });
+          case 'sq_kick': await sq.kick(user, b.id); return res.status(200).json({ ok: true });
+          case 'sq_edit': return res.status(200).json({ ok: true, squad: await sq.edit(user, b) });
+          case 'sq_send': await sq.send(user, id, b.text); return res.status(200).json({ ok: true });
+          case 'sq_unsend': await sq.removeMsg(user, b.msg); return res.status(200).json({ ok: true });
+          case 'sq_react': await sq.react(user, b.msg, String(b.kind || '')); return res.status(200).json({ ok: true });
+          case 'bt_challenge': return res.status(200).json({ ok: true, battle: await sq.challenge(user, id) });
+          case 'bt_accept': await sq.respond(user, b.id, true); return res.status(200).json({ ok: true });
+          case 'bt_decline': await sq.respond(user, b.id, false); return res.status(200).json({ ok: true });
+          case 'bt_answer': return res.status(200).json({ ok: true, ...(await sq.answer(user, b.id, String(b.finding || ''), String(b.text || '').slice(0, 60))) });
+          case 'bt_defend': return res.status(200).json({ ok: true, ...(await sq.defend(user, b.id, b.choice)) });
+          default: return bad(res);
+        }
+      }
       if (b.action === 'read') { await repo().markRead(user.id); return res.status(200).json({ ok: true }); }
       if (b.action === 'subscribe') {
         if (!validEndpoint(b.endpoint)) return bad(res);
@@ -108,6 +137,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET, POST');
     return bad(res, 405, 'method');
   } catch (e) {
+    if (e instanceof sq.Rule) return bad(res, e.status, e.code);
     console.error('social error', e && e.message);
     return bad(res, 500, 'server');
   }

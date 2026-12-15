@@ -72,7 +72,7 @@ export function peopleView(root, cleanup) {
 
   root.append(h('div', { class: 'stack' },
     h('div', {}, h('div', { class: 'eyebrow' }, 'COMMUNITY'), h('h1', {}, 'People'), h('p', { class: 'muted' }, 'Meet other students, follow their progress and cheer them on.')),
-    h('a', { class: 'btn small', href: '#/leaderboard' }, icon('award', 16), 'Leaderboard'),
+    h('div', { class: 'row' }, h('a', { class: 'btn small', href: '#/leaderboard' }, icon('award', 16), 'Leaderboard'), h('a', { class: 'btn small primary', href: '#/squads', 'data-squads-link': '' }, icon('users', 16), 'Squads')),
     input, resBox,
     h('h2', {}, 'Activity'),
     h('div', { class: 'row' }, ...tabs), feedBox,

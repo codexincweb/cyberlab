@@ -16,6 +16,7 @@ import { startAnalytics } from './analytics.js';
 import { startInfo } from './info.js';
 import { deleteView } from './deleteview.js';
 import { peopleView, publicProfileView } from './social.js';
+import { squadsView, squadView, battleView } from './squads.js';
 import { notificationsView, watchUnread, maybeAskForAlerts } from './notify.js';
 
 registerLabs(LABS);
@@ -43,7 +44,7 @@ function boot() {
   tabbar.append(...TABS.map(([href, label, ic]) => h('a', { href, 'data-href': href }, icon(ic, 22), label)));
   function paintTabs(path) {
     const active = path.startsWith('#/learn') ? '#/learn'
-      : (path.startsWith('#/people') || path.startsWith('#/u/') || path.startsWith('#/leaderboard')) ? '#/people'
+      : (path.startsWith('#/people') || path.startsWith('#/squad') || path.startsWith('#/battle') || path.startsWith('#/u/') || path.startsWith('#/leaderboard')) ? '#/people'
       : path.startsWith('#/tips') ? '#/tips'
         : (path.startsWith('#/profile') || path.startsWith('#/certificate') || path.startsWith('#/notifications')) ? '#/profile' : '#/';
     tabbar.querySelectorAll('a').forEach((a) => {
@@ -63,6 +64,9 @@ function boot() {
     let title = APP.name;
     if (hash === '#/leaderboard') { leaderboardView(root); title = `Leaderboard · ${APP.name}`; }
     else if (hash === '#/notifications') { notificationsView(root); title = `Notifications · ${APP.name}`; }
+    else if (hash === '#/squads') { squadsView(root, cleanup); title = `Squads · ${APP.name}`; }
+    else if ((m = hash.match(/^#\/squad\/([0-9a-fA-F-]{36})(?:\/([a-z0-9]+))?$/))) { squadView(root, m[1].toLowerCase(), m[2] || '', cleanup); title = `Squad · ${APP.name}`; }
+    else if ((m = hash.match(/^#\/battle\/(\d+)$/))) { battleView(root, m[1], cleanup); title = `Battle · ${APP.name}`; }
     else if (hash === '#/people') { peopleView(root, cleanup); title = `People · ${APP.name}`; }
     else if ((m = hash.match(/^#\/u\/([0-9a-fA-F-]{36})$/))) { publicProfileView(root, m[1].toLowerCase(), cleanup); title = `Student · ${APP.name}`; }
     else if (hash === '#/delete') { deleteView(root); title = `Delete account · ${APP.name}`; }

@@ -108,7 +108,10 @@ function pushCard() {
   return box;
 }
 
-const textOf = (n) => (n.kind === 'cheer' ? 'cheered you on' : 'started following you');
+const TEXT = { follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat', squad_join: 'joined your squad', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge' };
+const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Time for a rematch', draw: 'Your squad drew the battle' };
+const textOf = (n) => TEXT[n.kind] || '';
+const SQUAD_KINDS = new Set(['mention', 'squad_join', 'challenge', 'accepted', 'won', 'lost', 'draw']);
 
 export function notificationsView(root) {
   const list = h('div', { class: 'card stack', 'data-notifications': '' }, h('p', { class: 'muted' }, 'Loading…'));
@@ -123,7 +126,7 @@ export function notificationsView(root) {
       const back = n.kind === 'follow' && n.from && !n.from.following ? followBack(n.from) : null;
       return h('div', { class: `prow notif${n.read ? '' : ' new'}`, 'data-notif': n.kind },
         n.from ? h('a', { href: `#/u/${n.from.id}` }, rankAvatar(lv.level, 44)) : rankAvatar(1, 44),
-        h('div', { class: 'grow' }, h('div', {}, h('b', {}, who), ' ', textOf(n)), h('div', { class: 'small muted' }, ago(n.at))),
+        h('div', { class: 'grow' }, h('div', {}, PLAIN[n.kind] ? h('b', {}, PLAIN[n.kind]) : [h('b', {}, who), ' ', textOf(n)]), h('div', { class: 'small muted' }, ago(n.at)), SQUAD_KINDS.has(n.kind) ? h('a', { class: 'small', href: '#/squads' }, 'Open squads') : null),
         back);
     }) : [h('p', { class: 'muted' }, 'Nothing yet. When someone follows you or cheers you on, it will show up here.')]));
     if (items.some((n) => !n.read)) be.socialDo('read').then(() => setUnread(0)).catch(() => {});
