@@ -470,7 +470,7 @@ body.info-open{overflow:hidden}
 .sheetbar.update ~ .sheetbar:not(.update){bottom:calc(190px + env(safe-area-inset-bottom))}
 
 /* squads (v33) */
-.crest{display:inline-block;flex:none;line-height:0}.crest svg{display:block}
+.sqcrest{display:inline-block;flex:none;line-height:0}.sqcrest svg{display:block}
 .crestprev{padding:10px;border:1px dashed var(--line2);border-radius:18px}
 .crestgrid{display:flex;flex-wrap:wrap;gap:8px}
 .copt{position:relative;background:var(--card2);border:2px solid var(--line);border-radius:12px;padding:4px;cursor:pointer;min-width:48px;min-height:48px}
@@ -506,4 +506,4 @@ details>summary{cursor:pointer}
 .avatar-fake{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#334155,#1e293b);display:grid;place-items:center;font-weight:700;border:1px solid var(--line2)}
 .find.done{border-color:rgba(52,245,165,.45)}
 .optbtn{text-align:left;justify-content:flex-start;margin-top:6px}
-.opt{padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px}.opt.right{border-color:var(--accent);color:var(--accent)}
+.defopt{padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px}.defopt.right{border-color:var(--accent);color:var(--accent)}

@@ -20,7 +20,7 @@ const offline = () => h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Th
 const myUid = () => { const u = account().user; return u && u.uid ? u.uid : null; };
 
 export function crest(sq, size = 44) {
-  const el = h('span', { class: 'crest', style: { width: size + 'px', height: size + 'px' } });
+  const el = h('span', { class: 'sqcrest', style: { width: size + 'px', height: size + 'px' } });
   el.innerHTML = crestSvg(sq && sq.crest, sq && sq.color, size);
   return el;
 }
@@ -112,12 +112,19 @@ export function squadsView(root, cleanup) {
   async function loadHome() {
     const d = await be.socialGet({ action: 'sq_home' });
     resetChip.textContent = `resets in ${leftText(d.resetIn).replace(' left', '')}`;
+    const sig = JSON.stringify(d.mine ? [d.mine.id, d.mine.name, d.mine.crest, d.mine.members, d.mine.xp, d.mine.rank, d.mine.myBattle] : null);
+    if (sig !== mineBox.dataset.sig && !(mineBox.querySelector('details[open]') || mineBox.contains(document.activeElement))) { mineBox.dataset.sig = sig; paintMine(d); }
+    paintRace(d);
+  }
+  function paintMine(d) {
     if (d.mine) {
       const m = d.mine;
       fill(mineBox, h('a', { class: 'card squadhead', href: `#/squad/${m.id}`, 'data-my-squad': m.id }, crest(m, 56),
         h('div', { class: 'grow' }, h('div', { class: 'eyebrow' }, 'YOUR SQUAD'), h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.members}/8 members · ${m.xp} XP this week${m.rank ? ` · #${m.rank}` : ''}`)),
         m.myBattle ? h('span', { class: 'chip warn' }, 'Battle') : icon('back', 16, 'flip')));
     } else fill(mineBox, createForm());
+  }
+  function paintRace(d) {
     fill(raceBox, ...(d.race.length ? d.race.map((s) => h('a', { class: `prow racerow${s.mine ? ' mine' : ''}`, href: `#/squad/${s.id}`, 'data-race-row': s.id },
       h('b', { class: 'rankno' }, `#${s.rank}`), crest(s, 38),
       h('div', { class: 'grow' }, h('b', {}, s.name), h('div', { class: 'small muted' }, `${s.members} members`)), h('b', { class: 'mono' }, `${s.xp} XP`)))
@@ -129,7 +136,7 @@ export function squadsView(root, cleanup) {
     fill(findBox, ...(list.length ? list.map((s) => squadRow(s, hasSquad ? null : join)) : [h('p', { class: 'muted' }, q ? 'No squad with that name.' : 'No squads yet.')]));
   }
   poll(async () => { try { await loadHome(); } catch { fill(raceBox, offline()); } }, 30000, cleanup);
-  poll(async () => { try { await loadFind(input.value.trim().toLowerCase()); } catch { fill(findBox, offline()); } }, 60000, cleanup);
+  poll(async () => { try { if (document.activeElement !== input) await loadFind(input.value.trim().toLowerCase()); } catch { fill(findBox, offline()); } }, 60000, cleanup);
   let timer = null;
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => loadFind(input.value.trim().toLowerCase()).catch(() => {}), 300); });
 }
@@ -184,7 +191,7 @@ export function squadView(root, id, tab, cleanup) {
     const vis = h('select', { class: 'input', 'aria-label': 'Who can join' }, h('option', { value: 'open' }, 'Open'), h('option', { value: 'invite' }, 'Invite only'));
     vis.value = s.open ? 'open' : 'invite'; vis.addEventListener('change', () => { open = vis.value === 'open'; });
     const ed = crestEditor(s.crest, s.color, s.wins || 0);
-    const save = h('button', { class: 'btn small primary', type: 'button', 'data-save-squad': '', onClick: async (ev) => { if (await act(ev.currentTarget, () => be.socialDo('sq_edit', { motto: motto.value, crest: ed.get(), open }), 'Saved')) load(); } }, 'Save');
+    const save = h('button', { class: 'btn small primary', type: 'button', 'data-save-squad': '', onClick: async (ev) => { if (await act(ev.currentTarget, () => be.socialDo('sq_edit', { motto: motto.value, crest: ed.get(), open }), 'Saved')) load(true); } }, 'Save');
     return h('details', {}, h('summary', { class: 'small', 'data-settings': '' }, 'Squad settings and crest (leader)'), h('div', { class: 'stack', style: { marginTop: '10px' } }, ed.node, motto, vis, save));
   }
   function paintTabs() {
@@ -225,10 +232,14 @@ export function squadView(root, id, tab, cleanup) {
     const c = chatBox(squad.id, squad.isLeader); fill(body, c.node); chatStop = c.stop;
   }
 
-  async function load() {
+  async function load(force = false) {
     try {
       const d = await be.socialGet({ action: 'sq_get', id, ...(code ? { code } : {}) });
-      squad = d.squad; paintHead(); paintTabs();
+      const editing = head.querySelector('details[open]') || head.contains(document.activeElement);
+      const sig = JSON.stringify(d.squad);
+      if (squad && sig === head.dataset.sig && !force) return;
+      if (squad && editing && !force) { squad = d.squad; if (current !== 'chat') paintBody(); return; } // never rebuild the header under someone's finger
+      head.dataset.sig = sig; squad = d.squad; paintHead(); paintTabs();
       if (!body.hasChildNodes() || current !== 'chat') paintBody();
     } catch (e) { fill(head, h('p', { class: 'muted' }, e && e.code === 'not_found' ? 'This squad no longer exists.' : 'This page needs an internet connection and a signed-in account.')); }
   }
@@ -343,7 +354,7 @@ export function battleView(root, id, cleanup) {
     const defendCard = h('div', { class: `card stack find${d.done ? ' done' : ''}`, 'data-defend': '' },
       h('div', { class: 'row between' }, h('div', { class: 'grow' }, h('div', { class: 'eyebrow' }, 'DEFEND'), h('b', {}, d.q)), h('span', { class: `chip ${d.done ? 'good' : ''}` }, `${d.points} pts`)),
       ...d.options.map((o, i) => d.done || done
-        ? h('div', { class: `opt${i === d.correct ? ' right' : ''}` }, o)
+        ? h('div', { class: `defopt${i === d.correct ? ' right' : ''}` }, o)
         : h('button', { class: 'btn block optbtn', type: 'button', 'data-defend-opt': String(i), onClick: async (ev) => {
           const r = await act(ev.currentTarget, () => be.socialDo('bt_defend', { id, choice: i }));
           if (r) { if (r.correct) { toast(`Correct! +${r.points} points`, 'ok'); refresh(); } else toast('Not the best fix. Think about what a stranger could still read.', 'bad'); }
