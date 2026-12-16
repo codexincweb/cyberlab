@@ -180,15 +180,15 @@ export function createNeonRepo(url) {
     socialTotals: async () => (await sql`SELECT (SELECT count(*)::int FROM profiles WHERE visible) AS public_profiles, (SELECT count(*)::int FROM profiles WHERE NOT visible) AS hidden_profiles, (SELECT count(*)::int FROM follows) AS follows, (SELECT count(*)::int FROM cheers) AS cheers`)[0],
 
     // ---------- squads ----------
-    sqCreate: async ({ name, motto, color, open, leader, code }) => {
-      const r = await one(sql`INSERT INTO squads (name, motto, color, open, leader, code) VALUES (${name}, ${motto}, ${color}, ${open}, ${leader}, ${code}) ON CONFLICT DO NOTHING RETURNING id`);
+    sqCreate: async ({ name, motto, color, open, leader, code, crest }) => {
+      const r = await one(sql`INSERT INTO squads (name, motto, color, open, leader, code, crest) VALUES (${name}, ${motto}, ${color}, ${open}, ${leader}, ${code}, ${crest || ''}) ON CONFLICT DO NOTHING RETURNING id`);
       if (!r) return null;
       const ok = await one(sql`INSERT INTO squad_members (user_id, squad_id, slot) VALUES (${leader}, ${r.id}, 0) ON CONFLICT DO NOTHING RETURNING 1 AS ok`);
       if (!ok) { await sql`DELETE FROM squads WHERE id = ${r.id}`; return null; }
       return r.id;
     },
-    sqGet: (id) => one(sql`SELECT id, name, motto, color, open, leader, code, created_at FROM squads WHERE id = ${id}`),
-    sqByCode: (code) => one(sql`SELECT id, name, motto, color, open, leader, code, created_at FROM squads WHERE code = ${code}`),
+    sqGet: (id) => one(sql`SELECT id, name, motto, color, open, leader, code, crest, created_at FROM squads WHERE id = ${id}`),
+    sqByCode: (code) => one(sql`SELECT id, name, motto, color, open, leader, code, crest, created_at FROM squads WHERE code = ${code}`),
     sqNameTaken: async (name) => !!(await one(sql`SELECT 1 AS ok FROM squads WHERE lower(name) = ${name.toLowerCase()}`)),
     sqOf: (userId) => one(sql`SELECT squad_id, slot FROM squad_members WHERE user_id = ${userId}`),
     sqMembers: async (id, week) => (await sql`
@@ -199,10 +199,10 @@ export function createNeonRepo(url) {
     sqJoin: async (id, userId, slot) => !!(await one(sql`INSERT INTO squad_members (user_id, squad_id, slot) VALUES (${userId}, ${id}, ${slot}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`)),
     sqLeave: (userId) => sql`DELETE FROM squad_members WHERE user_id = ${userId}`,
     sqSetLeader: (id, userId) => sql`UPDATE squads SET leader = ${userId} WHERE id = ${id}`,
-    sqUpdate: (id, motto, color, open) => sql`UPDATE squads SET motto = ${motto}, color = ${color}, open = ${open} WHERE id = ${id}`,
+    sqUpdate: (id, motto, color, open, crest) => sql`UPDATE squads SET motto = ${motto}, color = ${color}, open = ${open}, crest = ${crest || ''} WHERE id = ${id}`,
     sqDelete: (id) => sql`DELETE FROM squads WHERE id = ${id}`,
     sqList: async (q, limit, week) => sql`
-      SELECT s.id, s.name, s.motto, s.color, s.open, s.leader,
+      SELECT s.id, s.name, s.motto, s.color, s.open, s.leader, s.crest,
         (SELECT count(*)::int FROM squad_members m WHERE m.squad_id = s.id) AS members,
         COALESCE((SELECT sum(w.xp)::int FROM squad_members m JOIN weekly w ON w.user_id = m.user_id AND w.week = ${week} WHERE m.squad_id = s.id), 0) AS week_xp
       FROM squads s WHERE ${q} = '' OR lower(s.name) LIKE ${'%' + q + '%'}
@@ -232,6 +232,15 @@ export function createNeonRepo(url) {
     btFindings: async (battleId) => (await sql`SELECT f.squad_id, f.user_id, f.finding, f.points, f.created_at, p.name FROM battle_findings f LEFT JOIN profiles p ON p.user_id = f.user_id WHERE f.battle_id = ${battleId} ORDER BY f.created_at ASC`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
     btRecord: async (squadId) => (await sql`SELECT count(*) FILTER (WHERE winner = ${squadId})::int AS won, count(*) FILTER (WHERE winner IS NOT NULL AND winner <> ${squadId})::int AS lost, count(*) FILTER (WHERE winner IS NULL)::int AS drawn FROM battles WHERE status = 'done' AND (a_squad = ${squadId} OR b_squad = ${squadId})`)[0],
 
+    // ---------- reminders and activity alerts ----------
+    followerIds: async (id, limit) => (await sql`SELECT follower FROM follows WHERE followee = ${id} LIMIT ${limit}`).map((r) => r.follower),
+    /** A notification from the app itself (no sender). Skipped if the same kind was sent to this student in the last `hours`. */
+    notifySystem: async (to, kind, hours) => {
+      if (await one(sql`SELECT 1 AS ok FROM notifications WHERE user_id = ${to} AND kind = ${kind} AND created_at > now() - make_interval(hours => ${hours})`)) return false;
+      await sql`INSERT INTO notifications (user_id, kind) VALUES (${to}, ${kind})`; return true;
+    },
+    pushUserIds: async (limit) => (await sql`SELECT DISTINCT user_id FROM push_subs LIMIT ${limit}`).map((r) => r.user_id),
+    activitySince: async (hours) => (await sql`SELECT count(*)::int AS n FROM activity a JOIN profiles p ON p.user_id = a.user_id WHERE p.visible AND a.created_at > now() - make_interval(hours => ${hours})`)[0].n,
     // ---------- notifications ----------
     /** Adds a notification unless the same person already sent the same kind in the last 24 hours. Returns true when added. */
     notifyOnce: async (to, kind, from) => {

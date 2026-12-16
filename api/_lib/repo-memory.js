@@ -134,9 +134,9 @@ export function createMemoryRepo() {
     socialTotals: async () => ({ public_profiles: [...profM.values()].filter((p) => p.visible).length, hidden_profiles: [...profM.values()].filter((p) => !p.visible).length, follows: followM.size, cheers: cheerM.size }),
 
     // ---------- squads ----------
-    sqCreate: async ({ name, motto, color, open, leader, code }) => {
+    sqCreate: async ({ name, motto, color, open, leader, code, crest }) => {
       if ([...sqM.values()].some((s) => s.name.toLowerCase() === name.toLowerCase()) || sqMemM.has(leader)) return null;
-      const id = randomUUID(); sqM.set(id, { id, name, motto, color, open, leader, code, created_at: new Date().toISOString() });
+      const id = randomUUID(); sqM.set(id, { id, name, motto, color, open, leader, code, crest: crest || '', created_at: new Date().toISOString() });
       sqMemM.set(leader, { user_id: leader, squad_id: id, slot: 0, joined_at: new Date(++tick + Date.now()).toISOString() }); return id;
     },
     sqGet: async (id) => sqM.get(id) || null,
@@ -151,7 +151,7 @@ export function createMemoryRepo() {
     sqJoin: async (id, userId, slot) => { if (sqMemM.has(userId)) return false; sqMemM.set(userId, { user_id: userId, squad_id: id, slot, joined_at: new Date(++tick + Date.now()).toISOString() }); return true; },
     sqLeave: async (userId) => { sqMemM.delete(userId); },
     sqSetLeader: async (id, userId) => { const s = sqM.get(id); if (s) s.leader = userId; },
-    sqUpdate: async (id, motto, color, open) => { const s = sqM.get(id); if (s) Object.assign(s, { motto, color, open }); },
+    sqUpdate: async (id, motto, color, open, crest) => { const s = sqM.get(id); if (s) Object.assign(s, { motto, color, open, crest: crest || '' }); },
     sqDelete: async (id) => {
       sqM.delete(id); for (const [k, m] of sqMemM) if (m.squad_id === id) sqMemM.delete(k);
       sqMsgM = sqMsgM.filter((m) => m.squad_id !== id); btM = btM.filter((b) => b.a_squad !== id && b.b_squad !== id);
@@ -159,7 +159,7 @@ export function createMemoryRepo() {
     sqList: async (q, limit, week) => [...sqM.values()].filter((s) => !q || s.name.toLowerCase().includes(q)).map((s) => {
       const ms = [...sqMemM.values()].filter((m) => m.squad_id === s.id);
       const week_xp = ms.reduce((t, m) => { const w = wkM.get('u:' + m.user_id); return t + (w && w.week === week ? w.xp : 0); }, 0);
-      return { id: s.id, name: s.name, motto: s.motto, color: s.color, open: s.open, leader: s.leader, members: ms.length, week_xp, t: s.created_at };
+      return { id: s.id, name: s.name, motto: s.motto, color: s.color, open: s.open, leader: s.leader, crest: s.crest || '', members: ms.length, week_xp, t: s.created_at };
     }).sort((a, b) => b.week_xp - a.week_xp || b.members - a.members || a.t.localeCompare(b.t)).slice(0, limit),
     sqMsgAdd: async (squadId, userId, body) => { const id = ++sqMsgId; sqMsgM.push({ id, squad_id: squadId, user_id: userId, body, created_at: new Date().toISOString() }); return id; },
     sqMsgs: async (squadId, limit) => sqMsgM.filter((m) => m.squad_id === squadId).slice(-limit).map((m) => { const p = profM.get(m.user_id); return { ...m, name: p ? p.name : 'Student', xp: p ? p.xp : 0, visible: p ? p.visible !== false : true }; }),
@@ -177,6 +177,15 @@ export function createMemoryRepo() {
     btFindings: async (battleId) => btFindM.filter((f) => f.battle_id === battleId).map((f) => { const p = profM.get(f.user_id); return { ...f, name: p ? p.name : 'Student' }; }),
     btRecord: async (squadId) => { const d = btM.filter((b) => b.status === 'done' && (b.a_squad === squadId || b.b_squad === squadId)); return { won: d.filter((b) => b.winner === squadId).length, lost: d.filter((b) => b.winner && b.winner !== squadId).length, drawn: d.filter((b) => !b.winner).length }; },
 
+    // ---------- reminders and activity alerts ----------
+    followerIds: async (id, limit) => [...followM].filter((k) => k.endsWith('|' + id)).map((k) => k.split('|')[0]).slice(0, limit),
+    notifySystem: async (to, kind, hours) => {
+      const now = Date.now();
+      if (noteM.some((n) => n.user_id === to && n.kind === kind && now - n.t < hours * 3600000)) return false;
+      noteM.unshift({ id: ++noteId, user_id: to, kind, from_user: null, t: now, read_at: null }); return true;
+    },
+    pushUserIds: async (limit) => [...new Set([...pushM.values()].map((v) => v.userId))].slice(0, limit),
+    activitySince: async (hours) => actM.filter((a) => { const p = profM.get(a.user_id); return p && p.visible !== false && Date.now() - new Date(a.created_at).getTime() < hours * 3600000; }).length,
     // ---------- notifications ----------
     notifyOnce: async (to, kind, from) => {
       const now = Date.now();

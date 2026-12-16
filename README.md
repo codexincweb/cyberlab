@@ -287,3 +287,12 @@ Run the "Squads (v33)" block of `db/schema.sql` in the Neon SQL editor once (tab
 - Weekly race = sum of members' weekly XP (Lagos week, resets Monday).
 - Battles need 3+ members on both sides, last 3 days, same fictional profile for both squads. Challenges live in `api/_lib/challenges.js`; add more profiles there (answers never leave the server). First squad to collect every point wins at once; otherwise higher score at the end wins, ties go to whoever got there first.
 - Squad chat: 300 characters, 7-day history, leaders can delete messages.
+
+## Crests, activity alerts and reminders (v34)
+- Run `ALTER TABLE squads ADD COLUMN IF NOT EXISTS crest text NOT NULL DEFAULT '';` in Neon (also at the end of `db/schema.sql`).
+- Squad crests: `js/crest.js` (emblem, frame, pattern, two colours). Some items need battle wins (`need` in the lists); the server checks this.
+- Followers get a notification (and a push if enabled) when someone they follow reaches a new rank, finishes a lab or joins the Hall of Fame.
+- Daily reminder run: `api/cron.js`, started by Vercel Cron at 16:00 UTC (17:00 Lagos), see `vercel.json`. Add `CRON_SECRET` (any random string of 16+ characters) to the Vercel environment variables, then redeploy. Without it the job refuses to run.
+  - Tuesday and Friday: squad nudges (no squad: create or join; leader of a small squad: invite friends; leader of a ready squad: challenge a squad).
+  - Other days: a digest push when students were active in the last 24 hours.
+  - At most one reminder push per student per day. Only students who turned push on are included.

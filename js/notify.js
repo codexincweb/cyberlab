@@ -108,10 +108,13 @@ function pushCard() {
   return box;
 }
 
-const TEXT = { follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat', squad_join: 'joined your squad', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge' };
-const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Time for a rematch', draw: 'Your squad drew the battle' };
+const TEXT = { follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat', squad_join: 'joined your squad', act_level: 'reached a new rank', act_lab: 'finished a lab', act_hall: 'joined the Hall of Fame', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge' };
+const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Time for a rematch', draw: 'Your squad drew the battle',
+  digest: 'Students are hitting new milestones on CyberLab today. See who is leading', nudge_join: 'Create a squad or join one, then challenge another squad to a battle',
+  nudge_grow: 'Invite friends to your squad. You need 3 members to battle', nudge_battle: 'Your squad is ready. Challenge another squad to a battle' };
 const textOf = (n) => TEXT[n.kind] || '';
-const SQUAD_KINDS = new Set(['mention', 'squad_join', 'challenge', 'accepted', 'won', 'lost', 'draw']);
+const SQUAD_KINDS = new Set(['mention', 'squad_join', 'challenge', 'accepted', 'won', 'lost', 'draw', 'nudge_join', 'nudge_grow', 'nudge_battle']);
+const PEOPLE_KINDS = new Set(['act_level', 'act_lab', 'act_hall', 'digest']);
 
 export function notificationsView(root) {
   const list = h('div', { class: 'card stack', 'data-notifications': '' }, h('p', { class: 'muted' }, 'Loading…'));
@@ -126,7 +129,7 @@ export function notificationsView(root) {
       const back = n.kind === 'follow' && n.from && !n.from.following ? followBack(n.from) : null;
       return h('div', { class: `prow notif${n.read ? '' : ' new'}`, 'data-notif': n.kind },
         n.from ? h('a', { href: `#/u/${n.from.id}` }, rankAvatar(lv.level, 44)) : rankAvatar(1, 44),
-        h('div', { class: 'grow' }, h('div', {}, PLAIN[n.kind] ? h('b', {}, PLAIN[n.kind]) : [h('b', {}, who), ' ', textOf(n)]), h('div', { class: 'small muted' }, ago(n.at)), SQUAD_KINDS.has(n.kind) ? h('a', { class: 'small', href: '#/squads' }, 'Open squads') : null),
+        h('div', { class: 'grow' }, h('div', {}, PLAIN[n.kind] ? h('b', {}, PLAIN[n.kind]) : [h('b', {}, who), ' ', textOf(n)]), h('div', { class: 'small muted' }, ago(n.at)), SQUAD_KINDS.has(n.kind) ? h('a', { class: 'small', href: '#/squads' }, 'Open squads') : null, PEOPLE_KINDS.has(n.kind) ? h('a', { class: 'small', href: '#/people' }, 'See the activity') : null),
         back);
     }) : [h('p', { class: 'muted' }, 'Nothing yet. When someone follows you or cheers you on, it will show up here.')]));
     if (items.some((n) => !n.read)) be.socialDo('read').then(() => setUnread(0)).catch(() => {});

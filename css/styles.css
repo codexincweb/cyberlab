@@ -470,7 +470,14 @@ body.info-open{overflow:hidden}
 .sheetbar.update ~ .sheetbar:not(.update){bottom:calc(190px + env(safe-area-inset-bottom))}
 
 /* squads (v33) */
-.crest{display:grid;place-items:center;border:2px solid;border-radius:14px;font-family:var(--mono);font-weight:700;flex:none}
+.crest{display:inline-block;flex:none;line-height:0}.crest svg{display:block}
+.crestprev{padding:10px;border:1px dashed var(--line2);border-radius:18px}
+.crestgrid{display:flex;flex-wrap:wrap;gap:8px}
+.copt{position:relative;background:var(--card2);border:2px solid var(--line);border-radius:12px;padding:4px;cursor:pointer;min-width:48px;min-height:48px}
+.copt.sel{border-color:var(--accent)}
+.copt.locked{opacity:.45;cursor:not-allowed}
+.lockbadge{position:absolute;right:2px;bottom:2px;display:flex;align-items:center;gap:1px;font-size:.65rem;background:#000b;border-radius:6px;padding:0 3px;color:var(--warn)}
+.stack.tight{gap:6px}
 .squadhead{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
 .flip{transform:rotate(180deg);color:var(--muted)}
 .racerow{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;padding:6px;border-radius:10px}

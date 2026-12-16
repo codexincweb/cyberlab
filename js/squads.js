@@ -5,23 +5,48 @@ import { rankAvatar } from './rankavatar.js';
 import { account } from './auth/session.js';
 import * as be from './auth/backend.js';
 import { ago } from './social.js';
+import { crestSvg, parseCrest, crestString, EMBLEMS, FRAMES, PATTERNS, COLORS as CREST_COLORS, lockedItems } from './crest.js';
 
-const COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fb923c', '#fbbf24', '#f472b6'];
 const MSGS = {
   name_taken: 'That squad name is already taken.', bad_name: 'Use 3 to 20 letters or numbers for the name, and keep the words clean.',
   already_in_squad: 'You are already in a squad. Leave it first.', invite_only: 'This squad is invite only. Ask the leader for the invite link.',
   squad_full: 'This squad is full.', in_battle: 'That squad is in a battle right now.', too_small: 'Both squads need at least 3 members to battle.',
   blocked_words: 'Please keep the chat clean.', too_many: 'Slow down a little and try again.', forbidden: 'You cannot do that.', not_found: 'That was not found.',
-  battle_over: 'This battle is over.', not_pending: 'This challenge is no longer waiting.', empty: 'Write something first.', network: 'No connection. Try again.',
+  crest_locked: 'That crest item is still locked. Win more battles to unlock it.', battle_over: 'This battle is over.', not_pending: 'This challenge is no longer waiting.', empty: 'Write something first.', network: 'No connection. Try again.',
 };
 const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
 const say = (e) => MSGS[e && e.code] || 'Something went wrong. Try again.';
 const offline = () => h('div', { class: 'card' }, h('p', { class: 'muted' }, 'This page needs an internet connection and a signed-in account.'));
 const myUid = () => { const u = account().user; return u && u.uid ? u.uid : null; };
 
-export function crest(color, name, size = 44) {
-  const c = h('div', { class: 'crest', style: { width: size + 'px', height: size + 'px', borderColor: color, color, background: color + '22', fontSize: Math.round(size * 0.44) + 'px' } }, (name || '?').trim().charAt(0).toUpperCase());
-  return c;
+export function crest(sq, size = 44) {
+  const el = h('span', { class: 'crest', style: { width: size + 'px', height: size + 'px' } });
+  el.innerHTML = crestSvg(sq && sq.crest, sq && sq.color, size);
+  return el;
+}
+
+/** The crest designer: a live preview, then emblem, frame, pattern and two colours. Items unlock as the squad wins battles. */
+function crestEditor(initial, color, wins) {
+  let c = parseCrest(initial, color);
+  const preview = h('div', { class: 'crestprev', 'data-crest-preview': '' });
+  const body = h('div', { class: 'stack' });
+  const pick = (key, i) => { c = { ...c, [key]: i }; paint(); };
+  const section = (label, list, key) => h('div', { class: 'stack tight' }, h('div', { class: 'small muted' }, label),
+    h('div', { class: 'crestgrid' }, ...list.map((it, i) => {
+      const locked = it.need > wins;
+      const b = h('button', { class: `copt${c[key] === i ? ' sel' : ''}${locked ? ' locked' : ''}`, type: 'button', disabled: locked, 'aria-label': locked ? `${it.name}, locked. Win ${it.need} battle${it.need > 1 ? 's' : ''} to unlock` : it.name, 'data-crest-pick': `${key}${i}`, onClick: () => pick(key, i) },
+        crest({ crest: crestString({ ...c, [key]: i }) }, 38), locked ? h('span', { class: 'lockbadge' }, icon('lock', 12), String(it.need)) : null);
+      return b;
+    })));
+  const colours = (label, key) => h('div', { class: 'stack tight' }, h('div', { class: 'small muted' }, label),
+    h('div', { class: 'row' }, ...CREST_COLORS.map((col, i) => h('button', { class: `swatch${c[key] === i ? ' sel' : ''}`, type: 'button', style: { background: col }, 'aria-label': `${label} ${i + 1}`, 'data-crest-pick': `${key}${i}`, onClick: () => pick(key, i) }))));
+  function paint() {
+    fill(preview, crest({ crest: crestString(c) }, 96));
+    fill(body, section('Emblem', EMBLEMS, 'e'), section('Frame', FRAMES, 'f'), section('Pattern', PATTERNS, 'p'), colours('Main colour', 'c'), colours('Accent colour', 'a'),
+      h('p', { class: 'small muted' }, 'Locked items open as your squad wins battles.'));
+  }
+  paint();
+  return { node: h('div', { class: 'stack' }, h('div', { class: 'row', style: { justifyContent: 'center' } }, preview), body), get: () => crestString(c), locked: () => lockedItems(c, wins).length > 0 };
 }
 const leftText = (ms) => {
   if (ms <= 0) return 'ended';
@@ -48,7 +73,7 @@ async function act(btn, fn, okMsg) {
 function squadRow(s, onJoin) {
   const join = !s.full && s.open && onJoin ? h('button', { class: 'btn small primary', type: 'button', 'data-join': s.id, onClick: (ev) => { ev.preventDefault(); onJoin(s, ev.currentTarget); } }, 'Join') : null;
   return h('div', { class: 'prow', 'data-squad': s.id },
-    h('a', { class: 'plink', href: `#/squad/${s.id}` }, crest(s.color, s.name, 44),
+    h('a', { class: 'plink', href: `#/squad/${s.id}` }, crest(s, 44),
       h('div', { class: 'grow' }, h('b', {}, s.name), h('div', { class: 'small muted' }, `${s.members}/8 members · ${s.xp} XP this week${s.open === false ? ' · invite only' : ''}`))),
     join, s.full ? h('span', { class: 'chip' }, 'Full') : null);
 }
@@ -70,21 +95,18 @@ export function squadsView(root, cleanup) {
     if (r) location.hash = `#/squad/${s.id}`;
   }
   function createForm() {
-    let color = COLORS[0]; let open = true;
+    let open = true;
     const name = h('input', { class: 'input', maxlength: '20', placeholder: 'Squad name (3 to 20 characters)', 'aria-label': 'Squad name', 'data-sq-name': '' });
     const motto = h('input', { class: 'input', maxlength: '40', placeholder: 'Motto (optional)', 'aria-label': 'Motto' });
-    const swatches = h('div', { class: 'row' }, ...COLORS.map((c, i) => {
-      const b = h('button', { class: `swatch${i === 0 ? ' sel' : ''}`, type: 'button', style: { background: c }, 'aria-label': `Colour ${i + 1}`, onClick: () => { color = c; swatches.querySelectorAll('.swatch').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); } });
-      return b;
-    }));
+    const ed = crestEditor('', '', 0);
     const vis = h('select', { class: 'input', 'aria-label': 'Who can join' }, h('option', { value: 'open' }, 'Open: anyone can join'), h('option', { value: 'invite' }, 'Invite only: join with a link'));
     vis.addEventListener('change', () => { open = vis.value === 'open'; });
     const go = h('button', { class: 'btn primary', type: 'button', 'data-sq-create': '' }, 'Create squad');
     go.addEventListener('click', async () => {
-      const r = await act(go, () => be.socialDo('sq_create', { name: name.value, motto: motto.value, color, open }), 'Squad created');
+      const r = await act(go, () => be.socialDo('sq_create', { name: name.value, motto: motto.value, crest: ed.get(), open }), 'Squad created');
       if (r) location.hash = `#/squad/${r.squad.id}`;
     });
-    return h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Create a squad')), h('div', { class: 'stack', style: { marginTop: '12px' } }, name, motto, h('div', { class: 'small muted' }, 'Pick a colour'), swatches, vis, go));
+    return h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Create a squad')), h('div', { class: 'stack', style: { marginTop: '12px' } }, h('div', { class: 'small muted' }, 'Design your crest'), ed.node, name, motto, vis, go));
   }
 
   async function loadHome() {
@@ -92,12 +114,12 @@ export function squadsView(root, cleanup) {
     resetChip.textContent = `resets in ${leftText(d.resetIn).replace(' left', '')}`;
     if (d.mine) {
       const m = d.mine;
-      fill(mineBox, h('a', { class: 'card squadhead', href: `#/squad/${m.id}`, 'data-my-squad': m.id }, crest(m.color, m.name, 56),
+      fill(mineBox, h('a', { class: 'card squadhead', href: `#/squad/${m.id}`, 'data-my-squad': m.id }, crest(m, 56),
         h('div', { class: 'grow' }, h('div', { class: 'eyebrow' }, 'YOUR SQUAD'), h('b', {}, m.name), h('div', { class: 'small muted' }, `${m.members}/8 members · ${m.xp} XP this week${m.rank ? ` · #${m.rank}` : ''}`)),
         m.myBattle ? h('span', { class: 'chip warn' }, 'Battle') : icon('back', 16, 'flip')));
     } else fill(mineBox, createForm());
     fill(raceBox, ...(d.race.length ? d.race.map((s) => h('a', { class: `prow racerow${s.mine ? ' mine' : ''}`, href: `#/squad/${s.id}`, 'data-race-row': s.id },
-      h('b', { class: 'rankno' }, `#${s.rank}`), crest(s.color, s.name, 38),
+      h('b', { class: 'rankno' }, `#${s.rank}`), crest(s, 38),
       h('div', { class: 'grow' }, h('b', {}, s.name), h('div', { class: 'small muted' }, `${s.members} members`)), h('b', { class: 'mono' }, `${s.xp} XP`)))
       : [h('p', { class: 'muted' }, 'No squads yet. Be the first to create one.')]));
   }
@@ -148,7 +170,7 @@ export function squadView(root, id, tab, cleanup) {
     }
     const rec = s.record;
     fill(head, 
-      h('div', { class: 'row' }, crest(s.color, s.name, 60), h('div', { class: 'grow' }, h('h1', { style: { marginBottom: '2px' } }, s.name), s.motto ? h('div', { class: 'muted small' }, `"${s.motto}"`) : null)),
+      h('div', { class: 'row' }, crest(s, 60), h('div', { class: 'grow' }, h('h1', { style: { marginBottom: '2px' } }, s.name), s.motto ? h('div', { class: 'muted small' }, `"${s.motto}"`) : null)),
       h('div', { class: 'row' },
         h('span', { class: 'chip' }, `${s.members}/${s.max} members`), h('span', { class: 'chip cyan' }, `${s.xp} XP this week`),
         s.rank ? h('span', { class: 'chip warn' }, `Rank #${s.rank} of ${s.total}`) : null,
@@ -157,13 +179,13 @@ export function squadView(root, id, tab, cleanup) {
       s.isLeader ? settings(s) : null);
   }
   function settings(s) {
-    let color = s.color; let open = s.open;
+    let open = s.open;
     const motto = h('input', { class: 'input', maxlength: '40', value: s.motto, 'aria-label': 'Motto' });
     const vis = h('select', { class: 'input', 'aria-label': 'Who can join' }, h('option', { value: 'open' }, 'Open'), h('option', { value: 'invite' }, 'Invite only'));
     vis.value = s.open ? 'open' : 'invite'; vis.addEventListener('change', () => { open = vis.value === 'open'; });
-    const sw = h('div', { class: 'row' }, ...COLORS.map((c) => { const b = h('button', { class: `swatch${c === s.color ? ' sel' : ''}`, type: 'button', style: { background: c }, 'aria-label': `Colour ${c}`, onClick: () => { color = c; sw.querySelectorAll('.swatch').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); } }); return b; }));
-    const save = h('button', { class: 'btn small primary', type: 'button', onClick: async (ev) => { if (await act(ev.currentTarget, () => be.socialDo('sq_edit', { motto: motto.value, color, open }), 'Saved')) load(); } }, 'Save');
-    return h('details', {}, h('summary', { class: 'small' }, 'Squad settings (leader)'), h('div', { class: 'stack', style: { marginTop: '10px' } }, motto, sw, vis, save));
+    const ed = crestEditor(s.crest, s.color, s.wins || 0);
+    const save = h('button', { class: 'btn small primary', type: 'button', 'data-save-squad': '', onClick: async (ev) => { if (await act(ev.currentTarget, () => be.socialDo('sq_edit', { motto: motto.value, crest: ed.get(), open }), 'Saved')) load(); } }, 'Save');
+    return h('details', {}, h('summary', { class: 'small', 'data-settings': '' }, 'Squad settings and crest (leader)'), h('div', { class: 'stack', style: { marginTop: '10px' } }, ed.node, motto, vis, save));
   }
   function paintTabs() {
     fill(tabs, );
@@ -269,7 +291,7 @@ export function battleView(root, id, cleanup) {
     h('p', {}, p.text), p.when ? h('div', { class: 'small muted' }, p.when) : null);
 
   function side(sq, score, max) {
-    return h('div', { class: 'vs' }, crest(sq.color, sq.name, 46), h('b', {}, sq.name), h('div', { class: 'bigscore mono' }, String(score)),
+    return h('div', { class: 'vs' }, crest(sq, 46), h('b', {}, sq.name), h('div', { class: 'bigscore mono' }, String(score)),
       h('div', { class: 'progress' }, h('div', { class: 'bar', style: { width: `${Math.round((score / max) * 100)}%`, background: sq.color } })));
   }
   function render() {

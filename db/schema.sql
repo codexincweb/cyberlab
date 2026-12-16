@@ -229,3 +229,6 @@ CREATE TABLE IF NOT EXISTS battle_findings (
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (battle_id, squad_id, finding)
 );
+
+-- Squad crests and reminders (v34). Safe to run again.
+ALTER TABLE squads ADD COLUMN IF NOT EXISTS crest text NOT NULL DEFAULT '';

@@ -1,6 +1,7 @@
 // Community features: public profiles, follows, cheers and the activity feed.
 // A profile row is a small public summary (name, XP, on/off switch). Emails are never exposed here.
 import { repo } from './deps.js';
+import { notifyUser } from './notify.js';
 import { displayName } from './leaderboard.js';
 import { honestXp, CATALOG, completedAll } from './xpcap.js';
 import { levelInfo } from '../../js/store.js';
@@ -28,6 +29,11 @@ export async function syncProfile(user, clean, prev) {
   for (const lab of LAB_IDS) if (labDone(clean, lab) && !(prev && labDone(prev, lab))) events.push(['lab', lab]);
   if (completedAll(clean) && clean.cert && !(prev && prev.cert && completedAll(prev))) events.push(['hall', 'hall']);
   for (const [k, l] of events) await repo().addActivity(user.id, k, l);
+  // Followers hear about it straight away (in the app, and by push if they turned it on). Everyone else gets the daily digest.
+  if (events.length) {
+    const followers = await repo().followerIds(user.id, 50);
+    for (const [k] of events) await Promise.allSettled(followers.map((f) => notifyUser(f, `act_${k}`, user.id)));
+  }
 }
 
 let lastSweep = 0;

@@ -7,13 +7,13 @@ import { ensureProfile, UUID } from './social.js';
 import { notifyUser } from './notify.js';
 import { byId, pickFor, maxPoints, DEFEND_POINTS, isRight } from './challenges.js';
 import { levelInfo } from '../../js/store.js';
+import { parseCrest, crestString, crestColor, lockedItems } from '../../js/crest.js';
 
 export const MAX_MEMBERS = 8;
 export const MIN_BATTLE = 3;
 export const BATTLE_MS = 72 * 3600000;
 export const PENDING_MS = 24 * 3600000;
 export const MSG_MAX = 300;
-export const COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fb923c', '#fbbf24', '#f472b6'];
 export const REACTS = ['fire', 'flag', 'clap'];
 const BLOCKED = /\b(fuck\w*|shit\w*|bitch\w*|nigg\w*|cunt|whore|slut|rape\w*|dick|pussy)\b/i;
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _.-]{2,19}$/;
@@ -26,6 +26,13 @@ const memberView = (m, viewerIsLeader, leaderId) => ({
   level: m.visible ? levelInfo(m.xp).level : 1, ...(viewerIsLeader && m.user_id !== leaderId ? { kickId: m.user_id } : {}),
 });
 
+/** Checks a crest the squad designed and returns the string to store plus its main colour. Locked items need battle wins. */
+function checkCrest(raw, wins, legacyColor) {
+  const c = parseCrest(raw, legacyColor);
+  if (raw && lockedItems(c, wins).length) throw new Rule('crest_locked', 403);
+  return { crest: crestString(c), color: crestColor(c) };
+}
+
 async function nameOf(id) { const p = await repo().profileGet(id); return p ? p.name : 'A student'; }
 
 /** Slot for a new member: the clue group the squad has the fewest people on. */
@@ -35,7 +42,7 @@ async function nextSlot(squadId) {
   return n.indexOf(Math.min(...n));
 }
 
-async function inBattle(squadId) {
+export async function inBattle(squadId) {
   for (const b of await repo().btFor(squadId, 5)) { await tidy(b); if ((await repo().btGet(b.id)).status === 'pending' || (await repo().btGet(b.id)).status === 'active') return true; }
   return false;
 }
@@ -77,7 +84,7 @@ export async function home(user) {
   const week = weekKey();
   const race = await ranked();
   const mem = await repo().sqOf(user.id);
-  const top = race.slice(0, 10).map((s, i) => ({ id: s.id, rank: i + 1, name: s.name, color: s.color, members: s.members, xp: s.week_xp, mine: !!mem && s.id === mem.squad_id }));
+  const top = race.slice(0, 10).map((s, i) => ({ id: s.id, rank: i + 1, name: s.name, color: s.color, crest: s.crest || '', members: s.members, xp: s.week_xp, mine: !!mem && s.id === mem.squad_id }));
   const mine = mem ? await squadPayload(user, mem.squad_id) : null;
   return { mine, race: top, resetIn: weekResetIn(), week, max: MAX_MEMBERS };
 }
@@ -85,7 +92,7 @@ export async function home(user) {
 export async function list(user, q) {
   const week = weekKey();
   const rows = await repo().sqList(q, 20, week);
-  return rows.map((s) => ({ id: s.id, name: s.name, motto: s.motto, color: s.color, open: s.open, members: s.members, full: s.members >= MAX_MEMBERS, xp: s.week_xp }));
+  return rows.map((s) => ({ id: s.id, name: s.name, motto: s.motto, color: s.color, crest: s.crest || '', open: s.open, members: s.members, full: s.members >= MAX_MEMBERS, xp: s.week_xp }));
 }
 
 export async function squadPayload(viewer, idOrRow, code = '') {
@@ -105,12 +112,12 @@ export async function squadPayload(viewer, idOrRow, code = '') {
     if (nb.status === 'expired' || nb.status === 'declined') continue;
     const mineIsA = nb.a_squad === row.id;
     const other = await repo().sqGet(mineIsA ? nb.b_squad : nb.a_squad);
-    battles.push({ id: nb.id, status: nb.status, versus: other ? { id: other.id, name: other.name, color: other.color } : null, mine: mineIsA ? nb.a_score : nb.b_score, theirs: mineIsA ? nb.b_score : nb.a_score,
+    battles.push({ id: nb.id, status: nb.status, versus: other ? { id: other.id, name: other.name, color: other.color, crest: other.crest || '' } : null, mine: mineIsA ? nb.a_score : nb.b_score, theirs: mineIsA ? nb.b_score : nb.a_score,
       result: nb.status === 'done' ? (!nb.winner ? 'draw' : nb.winner === row.id ? 'won' : 'lost') : null, incoming: nb.status === 'pending' && nb.b_squad === row.id, endsAt: nb.ends_at });
   }
   const showCode = isMember || (code && code === row.code);
   return {
-    id: row.id, name: row.name, motto: row.motto, color: row.color, open: row.open, members: members.length, max: MAX_MEMBERS,
+    id: row.id, name: row.name, motto: row.motto, color: row.color, crest: row.crest || '', open: row.open, members: members.length, max: MAX_MEMBERS, wins: (await repo().btRecord(row.id)).won,
     xp: members.reduce((t, m) => t + m.week_xp, 0), rank: idx >= 0 ? idx + 1 : null, total: race.length,
     record: await recordOf(row.id), isMember, isLeader, canBattle: members.length >= MIN_BATTLE,
     code: isMember ? row.code : null, invited: !isMember && showCode && !row.open,
@@ -137,9 +144,9 @@ export async function create(user, b) {
   const name = cleanText(b.name, 20); const motto = cleanText(b.motto, 40);
   if (!NAME_RE.test(name) || BLOCKED.test(name) || BLOCKED.test(motto)) throw new Rule('bad_name');
   if (await repo().sqNameTaken(name)) throw new Rule('name_taken', 409);
-  const color = COLORS.includes(b.color) ? b.color : COLORS[0];
+  const { crest, color } = checkCrest(b.crest, 0, b.color);
   await ensureProfile(user.id);
-  const id = await repo().sqCreate({ name, motto, color, open: b.open !== false, leader: user.id, code: code8() });
+  const id = await repo().sqCreate({ name, motto, color, open: b.open !== false, leader: user.id, code: code8(), crest });
   if (!id) throw new Rule('name_taken', 409);
   return squadPayload(user, id);
 }
@@ -187,7 +194,9 @@ export async function edit(user, b) {
   if (!sq || sq.leader !== user.id) throw new Rule('forbidden', 403);
   const motto = cleanText(b.motto, 40);
   if (BLOCKED.test(motto)) throw new Rule('bad_name');
-  await repo().sqUpdate(sq.id, motto, COLORS.includes(b.color) ? b.color : sq.color, b.open !== false);
+  const wins = (await repo().btRecord(sq.id)).won;
+  const next = b.crest ? checkCrest(b.crest, wins, sq.color) : { crest: sq.crest || crestString(parseCrest('', sq.color)), color: sq.color };
+  await repo().sqUpdate(sq.id, motto, next.color, b.open !== false, next.crest);
   return squadPayload(user, sq.id);
 }
 
@@ -287,7 +296,7 @@ export async function battle(user, battleId) {
   if (!side) throw new Rule('forbidden', 403);
   const myId = side === 'a' ? b.a_squad : b.b_squad; const theirId = side === 'a' ? b.b_squad : b.a_squad;
   const [mySq, theirSq] = [await repo().sqGet(myId), await repo().sqGet(theirId)];
-  const sqInfo = async (sq, id) => ({ id, name: sq ? sq.name : 'A squad', color: sq ? sq.color : '#94a3b8', members: await repo().sqCount(id) });
+  const sqInfo = async (sq, id) => ({ id, name: sq ? sq.name : 'A squad', color: sq ? sq.color : '#94a3b8', crest: sq ? sq.crest || '' : '', members: await repo().sqCount(id) });
   const out = { id: b.id, status: b.status, mine: await sqInfo(mySq, myId), theirs: await sqInfo(theirSq, theirId), isLeader: !!mySq && mySq.leader === user.id,
     incoming: b.status === 'pending' && b.b_squad === myId, createdAt: b.created_at, startsAt: b.starts_at, endsAt: b.ends_at, now: new Date().toISOString() };
   if (b.status === 'pending' || b.status === 'declined' || b.status === 'expired') return out;

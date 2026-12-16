@@ -5,9 +5,14 @@ import { pushTo } from './push.js';
 export const KINDS = {
   follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat',
   squad_join: 'joined your squad', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge',
+  act_level: 'reached a new rank', act_lab: 'finished a lab', act_hall: 'joined the Hall of Fame',
 };
 // Battle results are about the squad, not a person, so they read as plain sentences.
-export const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Rematch time', draw: 'Your squad drew the battle' };
+export const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Rematch time', draw: 'Your squad drew the battle',
+  digest: 'Students are hitting new milestones on CyberLab today. See who is leading',
+  nudge_join: 'Create a squad or join one, then challenge another squad to a battle',
+  nudge_grow: 'Invite friends to your squad. You need 3 members to battle',
+  nudge_battle: 'Your squad is ready. Challenge another squad to a battle' };
 export const textFor = (kind, name) => PLAIN[kind] || `${name || 'A student'} ${KINDS[kind] || 'sent you a notification'}`;
 
 export async function notifyUser(toId, kind, fromId) {
