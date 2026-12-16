@@ -33,6 +33,8 @@ export default async function handler(req, res) {
           return p ? res.status(200).json({ ok: true, squad: p }) : bad(res, 404, 'not_found');
         }
         case 'sq_invite': { const p = await sq.squadByCode(user, q.code); return p ? res.status(200).json({ ok: true, squad: p }) : bad(res, 404, 'not_found'); }
+        case 'sq_find': return res.status(200).json({ ok: true, list: await sq.find(user, String(q.q || '').replace(/[^A-Za-z0-9 _.-]/g, '').trim().slice(0, 24)) });
+        case 'sq_invites': return res.status(200).json({ ok: true, list: await sq.invitesOf(user) });
         case 'sq_chat': return res.status(200).json({ ok: true, ...(await sq.chat(user, id)) });
         case 'bt_get': return res.status(200).json({ ok: true, battle: await sq.battle(user, q.id) });
         case 'people': return res.status(200).json({ ok: true, list: await people(user) });
@@ -90,6 +92,9 @@ export default async function handler(req, res) {
         switch (b.action) {
           case 'sq_create': return res.status(200).json({ ok: true, squad: await sq.create(user, b) });
           case 'sq_join': return res.status(200).json({ ok: true, squad: await sq.join(user, b) });
+          case 'sq_invite': await sq.invite(user, b.id); return res.status(200).json({ ok: true });
+          case 'sq_invite_accept': return res.status(200).json({ ok: true, squad: await sq.acceptInvite(user, b.id) });
+          case 'sq_invite_decline': await sq.declineInvite(user, b.id); return res.status(200).json({ ok: true });
           case 'sq_leave': await sq.leave(user); return res.status(200).json({ ok: true });
           case 'sq_kick': await sq.kick(user, b.id); return res.status(200).json({ ok: true });
           case 'sq_edit': return res.status(200).json({ ok: true, squad: await sq.edit(user, b) });

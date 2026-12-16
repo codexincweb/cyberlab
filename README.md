@@ -296,3 +296,8 @@ Run the "Squads (v33)" block of `db/schema.sql` in the Neon SQL editor once (tab
   - Tuesday and Friday: squad nudges (no squad: create or join; leader of a small squad: invite friends; leader of a ready squad: challenge a squad).
   - Other days: a digest push when students were active in the last 24 hours.
   - At most one reminder push per student per day. Only students who turned push on are included.
+
+## Squad invitations and chat alerts (v36)
+- Run the "Squad invitations (v36)" block at the end of `db/schema.sql` in Neon (table `squad_invites`).
+- Any squad member can search a student and send an invitation. The student gets a notification plus an "You're invited" card (Squads page and Notifications) with Accept and Reject. Invitations last 7 days, max 10 waiting per squad. Accepting works even for invite-only squads.
+- Chat messages notify the other squad members (at most one per person every 10 minutes; @mentions notify separately).

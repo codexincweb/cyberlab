@@ -146,3 +146,9 @@ export function mcq({ q, options, answer, explain = '', onDone }) {
   }
   return h('div', { class: 'mcq' }, h('p', { class: 'q' }, q), h('div', { class: 'opts' }, btns), fb);
 }
+
+// Safety net: passing null, undefined or false to these DOM calls would print the word "null" on the page.
+if (typeof Element !== 'undefined') for (const name of ['replaceChildren', 'append', 'prepend']) {
+  const original = Element.prototype[name];
+  Element.prototype[name] = function (...kids) { return original.apply(this, kids.filter((k) => k != null && k !== false)); };
+}

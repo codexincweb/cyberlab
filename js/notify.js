@@ -4,6 +4,7 @@ import { levelInfo } from './store.js';
 import { rankAvatar } from './rankavatar.js';
 import { ago } from './social.js';
 import * as be from './auth/backend.js';
+import { invitesCard } from './invites.js';
 
 /** Number on the app icon, like WhatsApp. Works for the installed app on phones and desktops that support it. */
 function setIconBadge(n) {
@@ -99,29 +100,31 @@ function pushCard() {
     const [title, text, action] = {
       unsupported: ['Push alerts', 'This browser cannot show push alerts. On iPhone, add CyberLab to your Home Screen first, then open it from there.', null],
       blocked: ['Push alerts are blocked', 'Allow notifications for CyberLab in your browser or phone settings, then come back here.', null],
-      off: ['Get alerts on this device', 'Know straight away when someone follows you or cheers you on, even when CyberLab is closed.', btn('Turn on push alerts', enablePush, true)],
-      on: ['Push alerts are on', 'This device will be alerted when someone follows you or cheers you on.', btn('Turn off', disablePush, false)],
+      off: ['Get alerts on this device', 'Know straight away when someone follows you, invites you to a squad or messages your squad, even when CyberLab is closed.', btn('Turn on push alerts', enablePush, true)],
+      on: ['Push alerts are on', 'This device will be alerted about follows, cheers, squad invitations, squad chat and battles.', btn('Turn off', disablePush, false)],
     }[st];
-    box.replaceChildren(h('b', {}, title), h('p', { class: 'small muted' }, text), action);
+    box.replaceChildren(...[h('b', {}, title), h('p', { class: 'small muted' }, text), action].filter(Boolean));
   };
   paint();
   return box;
 }
 
-const TEXT = { follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat', squad_join: 'joined your squad', act_level: 'reached a new rank', act_lab: 'finished a lab', act_hall: 'joined the Hall of Fame', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge' };
+const TEXT = { follow: 'started following you', cheer: 'cheered you on', mention: 'mentioned you in squad chat', squad_join: 'joined your squad', squad_chat: 'sent a message in your squad chat', squad_invite: 'invited you to join a squad', invite_accepted: 'accepted your squad invite', act_level: 'reached a new rank', act_lab: 'finished a lab', act_hall: 'joined the Hall of Fame', challenge: 'challenged your squad to a battle', accepted: 'accepted your battle challenge' };
 const PLAIN = { won: 'Your squad won the battle', lost: 'Your squad lost the battle. Time for a rematch', draw: 'Your squad drew the battle',
   digest: 'Students are hitting new milestones on CyberLab today. See who is leading', nudge_join: 'Create a squad or join one, then challenge another squad to a battle',
   nudge_grow: 'Invite friends to your squad. You need 3 members to battle', nudge_battle: 'Your squad is ready. Challenge another squad to a battle' };
 const textOf = (n) => TEXT[n.kind] || '';
-const SQUAD_KINDS = new Set(['mention', 'squad_join', 'challenge', 'accepted', 'won', 'lost', 'draw', 'nudge_join', 'nudge_grow', 'nudge_battle']);
+const SQUAD_KINDS = new Set(['squad_chat', 'squad_invite', 'invite_accepted', 'mention', 'squad_join', 'challenge', 'accepted', 'won', 'lost', 'draw', 'nudge_join', 'nudge_grow', 'nudge_battle']);
 const PEOPLE_KINDS = new Set(['act_level', 'act_lab', 'act_hall', 'digest']);
 
 export function notificationsView(root) {
   const list = h('div', { class: 'card stack', 'data-notifications': '' }, h('p', { class: 'muted' }, 'Loading…'));
+  const invites = h('div', { class: 'stack' });
   root.append(h('div', { class: 'stack' },
     h('a', { class: 'back', href: '#/profile' }, icon('back', 16), 'Profile'),
     h('div', {}, h('div', { class: 'eyebrow' }, 'COMMUNITY'), h('h1', {}, 'Notifications')),
-    pushCard(), list));
+    invites, pushCard(), list));
+  invitesCard().then((c) => { if (c) invites.append(c); }).catch(() => {});
   be.socialGet({ action: 'notifications' }).then(({ items }) => {
     list.replaceChildren(...(items.length ? items.map((n) => {
       const lv = levelInfo(n.from ? n.from.xp : 0);

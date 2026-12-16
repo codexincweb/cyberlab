@@ -5,6 +5,7 @@ import { rankAvatar } from './rankavatar.js';
 import { account } from './auth/session.js';
 import * as be from './auth/backend.js';
 import { ago } from './social.js';
+import { invitesCard } from './invites.js';
 import { crestSvg, parseCrest, crestString, EMBLEMS, FRAMES, PATTERNS, COLORS as CREST_COLORS, lockedItems } from './crest.js';
 
 const MSGS = {
@@ -79,6 +80,7 @@ function squadRow(s, onJoin) {
 }
 
 export function squadsView(root, cleanup) {
+  const invBox = h('div', { class: 'stack', 'data-inv': '' });
   const mineBox = h('div', { class: 'stack', 'data-mine': '' });
   const raceBox = h('div', { class: 'card stack', 'data-race': '' }, h('p', { class: 'muted' }, 'Loading…'));
   const findBox = h('div', { class: 'card stack', 'data-find': '' });
@@ -87,7 +89,7 @@ export function squadsView(root, cleanup) {
   root.append(h('div', { class: 'stack' },
     h('a', { class: 'back', href: '#/people' }, icon('back', 16), 'People'),
     h('div', {}, h('div', { class: 'eyebrow' }, 'TEAM UP'), h('h1', {}, 'Squads'), h('p', { class: 'muted' }, 'Join a squad, climb the weekly race and battle other squads.')),
-    mineBox, h('div', { class: 'row between' }, h('h2', {}, 'Weekly race'), resetChip), raceBox,
+    invBox, mineBox, h('div', { class: 'row between' }, h('h2', {}, 'Weekly race'), resetChip), raceBox,
     h('h2', {}, 'Find a squad'), input, findBox));
 
   async function join(s, btn) {
@@ -115,6 +117,8 @@ export function squadsView(root, cleanup) {
     const sig = JSON.stringify(d.mine ? [d.mine.id, d.mine.name, d.mine.crest, d.mine.members, d.mine.xp, d.mine.rank, d.mine.myBattle] : null);
     if (sig !== mineBox.dataset.sig && !(mineBox.querySelector('details[open]') || mineBox.contains(document.activeElement))) { mineBox.dataset.sig = sig; paintMine(d); }
     paintRace(d);
+    const card = d.mine ? null : await invitesCard(() => loadHome());
+    if (!d.mine && !(invBox.contains(document.activeElement))) fill(invBox, card); else if (d.mine) fill(invBox);
   }
   function paintMine(d) {
     if (d.mine) {
@@ -201,7 +205,32 @@ export function squadView(root, id, tab, cleanup) {
       tabs.append(h('button', { class: `btn small${current === k ? ' primary' : ''}`, type: 'button', 'data-tab': k, onClick: () => { current = k; paintTabs(); paintBody(); if (k !== 'chat') load(); } }, label, k === 'battle' && squad.myBattle ? ' •' : ''));
     }
   }
+  function invitePanel() {
+    const input = h('input', { class: 'input', type: 'search', maxlength: '24', placeholder: 'Search a student by name', 'aria-label': 'Search a student to invite', 'data-invite-search': '' });
+    const results = h('div', { class: 'stack' });
+    let timer = null;
+    async function run() {
+      const q = input.value.trim();
+      if (q.length < 2) { fill(results); return; }
+      try {
+        const { list } = await be.socialGet({ action: 'sq_find', q });
+        fill(results, ...(list.length ? list.map((p) => {
+          const btn = h('button', { class: 'btn small primary', type: 'button', 'data-invite-send': p.id, disabled: p.inSquad || p.invited, onClick: async () => {
+            btn.disabled = true;
+            try { await be.socialDo('sq_invite', { id: p.id }); toast(`Invitation sent to ${p.name}`, 'ok'); btn.textContent = 'Invited'; } catch (e) { toast(say(e), 'bad'); btn.disabled = false; }
+          } }, p.inSquad ? 'In a squad' : p.invited ? 'Invited' : 'Invite');
+          return h('div', { class: 'prow' }, h('div', { class: 'plink' }, rankAvatar(p.level, 36), h('div', { class: 'grow' }, h('b', {}, p.name))), btn);
+        }) : [h('p', { class: 'small muted' }, 'No student found with that name.')]));
+      } catch { fill(results, h('p', { class: 'small muted' }, 'Could not search right now.')); }
+    }
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 300); });
+    return h('details', { class: 'card', 'data-invite-panel': '' }, h('summary', {}, h('b', {}, 'Invite students')),
+      h('div', { class: 'stack', style: { marginTop: '10px' } }, h('p', { class: 'small muted' }, 'They get a notification and can accept or reject. You can also share the invite link.'), input, results));
+  }
   function membersBox() {
+    return h('div', { class: 'stack' }, squad.members < squad.max ? invitePanel() : null, membersList());
+  }
+  function membersList() {
     return h('div', { class: 'card stack', 'data-members': '' }, ...squad.list.map((m) => {
       const row = h('div', { class: 'prow' },
         m.id ? h('a', { class: 'plink', href: `#/u/${m.id}` }, rankAvatar(m.level, 40), memberText(m)) : h('div', { class: 'plink' }, rankAvatar(1, 40), memberText(m)),

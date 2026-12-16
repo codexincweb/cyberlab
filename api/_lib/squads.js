@@ -3,8 +3,8 @@
 import { randomBytes } from 'node:crypto';
 import { repo } from './deps.js';
 import { weekKey, weekResetIn } from './leaderboard.js';
-import { ensureProfile, UUID } from './social.js';
-import { notifyUser } from './notify.js';
+import { ensureProfile, UUID, search as searchPeople } from './social.js';
+import { notifyUser, notifyThrottled } from './notify.js';
 import { byId, pickFor, maxPoints, DEFEND_POINTS, isRight } from './challenges.js';
 import { levelInfo } from '../../js/store.js';
 import { parseCrest, crestString, crestColor, lockedItems } from '../../js/crest.js';
@@ -151,19 +151,79 @@ export async function create(user, b) {
   return squadPayload(user, id);
 }
 
+/** Puts a student into a squad once every rule has been checked. */
+async function enter(user, row) {
+  if (await repo().sqOf(user.id)) throw new Rule('already_in_squad');
+  if ((await repo().sqCount(row.id)) >= MAX_MEMBERS) throw new Rule('squad_full', 409);
+  if (await inBattle(row.id)) throw new Rule('in_battle', 409);
+  await ensureProfile(user.id);
+  if (!(await repo().sqJoin(row.id, user.id, await nextSlot(row.id)))) throw new Rule('already_in_squad');
+  await repo().sqInviteClear(user.id);
+  await notifyUser(row.leader, 'squad_join', user.id);
+}
+
 export async function join(user, b) {
   if (await repo().sqOf(user.id)) throw new Rule('already_in_squad');
   let row = UUID.test(String(b.id || '')) ? await repo().sqGet(b.id) : null;
   const code = String(b.code || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 12);
   if (!row && code) row = await repo().sqByCode(code);
   if (!row) throw new Rule('not_found', 404);
-  if (!row.open && code !== row.code) throw new Rule('invite_only', 403);
-  if ((await repo().sqCount(row.id)) >= MAX_MEMBERS) throw new Rule('squad_full', 409);
-  if (await inBattle(row.id)) throw new Rule('in_battle', 409);
-  await ensureProfile(user.id);
-  if (!(await repo().sqJoin(row.id, user.id, await nextSlot(row.id)))) throw new Rule('already_in_squad');
-  await notifyUser(row.leader, 'squad_join', user.id);
+  if (!row.open && code !== row.code && !(await repo().sqInviteGet(row.id, user.id))) throw new Rule('invite_only', 403);
+  await enter(user, row);
   return squadPayload(user, row.id);
+}
+
+// ---------------- invitations ----------------
+const MAX_PENDING = 10;
+
+/** Finds students a member can invite. Students already in a squad are marked so they cannot be invited. */
+export async function find(user, q) {
+  const mem = await repo().sqOf(user.id);
+  if (!mem) throw new Rule('forbidden', 403);
+  if (q.length < 2) return [];
+  const people = await searchPeople(user, q);
+  const ids = people.map((p) => p.id);
+  const invited = new Set(await repo().sqInvited(mem.squad_id, ids));
+  const out = [];
+  for (const p of people) {
+    const m = await repo().sqOf(p.id);
+    out.push({ id: p.id, name: p.name, level: levelInfo(p.xp).level, inSquad: !!m, invited: invited.has(p.id) });
+  }
+  return out;
+}
+
+export async function invite(user, targetId) {
+  const mem = await repo().sqOf(user.id);
+  const sq = mem && await repo().sqGet(mem.squad_id);
+  if (!sq) throw new Rule('forbidden', 403);
+  const target = UUID.test(String(targetId || '')) ? await repo().profileGet(targetId) : null;
+  if (!target || target.visible === false || targetId === user.id) throw new Rule('not_found', 404);
+  if (await repo().sqOf(targetId)) throw new Rule('target_in_squad', 409);
+  if ((await repo().sqCount(sq.id)) >= MAX_MEMBERS) throw new Rule('squad_full', 409);
+  if ((await repo().rateHit(`sqinv:${user.id}`, 3600)) > 20) throw new Rule('too_many', 429);
+  if (!(await repo().sqInviteGet(sq.id, targetId)) && (await repo().sqInvitePending(sq.id)) >= MAX_PENDING) throw new Rule('invite_limit', 409);
+  await repo().sqInviteAdd(sq.id, targetId, user.id);
+  await notifyUser(targetId, 'squad_invite', user.id);
+}
+
+export async function invitesOf(user) {
+  return (await repo().sqInvitesFor(user.id)).map((i) => ({
+    squad: { id: i.squad_id, name: i.name, color: i.color, crest: i.crest || '', members: i.members, max: MAX_MEMBERS },
+    from: i.from_name && i.from_visible !== false ? i.from_name : 'A student', at: i.created_at,
+  }));
+}
+
+export async function acceptInvite(user, squadId) {
+  const row = UUID.test(String(squadId || '')) ? await repo().sqGet(squadId) : null;
+  const inv = row && await repo().sqInviteGet(row.id, user.id);
+  if (!inv) throw new Rule('not_found', 404);
+  await enter(user, row);
+  if (inv.from_user) await notifyUser(inv.from_user, 'invite_accepted', user.id);
+  return squadPayload(user, row.id);
+}
+
+export async function declineInvite(user, squadId) {
+  if (UUID.test(String(squadId || ''))) await repo().sqInviteDelete(squadId, user.id);
 }
 
 /** Removes a member. If the leader goes, the longest-standing member takes over; an empty squad is deleted. */
@@ -232,7 +292,12 @@ export async function send(user, id, text) {
   if ((await repo().rateHit(`sqmsg:${user.id}`, 60)) > 12) throw new Rule('too_many', 429);
   const msgId = await repo().sqMsgAdd(id, user.id, body);
   const names = [...new Set([...body.matchAll(/@([A-Za-z0-9_.-]{2,24})/g)].map((m) => m[1].toLowerCase()))].slice(0, 3);
-  if (names.length) for (const m of await repo().sqMembers(id, weekKey())) if (m.user_id !== user.id && names.includes(m.name.toLowerCase())) await notifyUser(m.user_id, 'mention', user.id);
+  const members = await repo().sqMembers(id, weekKey());
+  const mentioned = members.filter((m) => m.user_id !== user.id && names.includes(m.name.toLowerCase()));
+  await Promise.allSettled(mentioned.map((m) => notifyUser(m.user_id, 'mention', user.id)));
+  // everyone else in the squad hears about it, at most once every 10 minutes each so a busy chat does not flood phones
+  const rest = members.filter((m) => m.user_id !== user.id && !mentioned.some((x) => x.user_id === m.user_id));
+  await Promise.allSettled(rest.map((m) => notifyThrottled(m.user_id, 'squad_chat', user.id, 600)));
   return msgId;
 }
 

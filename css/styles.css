@@ -507,3 +507,6 @@ details>summary{cursor:pointer}
 .find.done{border-color:rgba(52,245,165,.45)}
 .optbtn{text-align:left;justify-content:flex-start;margin-top:6px}
 .defopt{padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px}.defopt.right{border-color:var(--accent);color:var(--accent)}
+
+.invite{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}.invite:first-of-type{border-top:0;padding-top:0}
+.invites{border-color:rgba(251,191,36,.5);background:linear-gradient(180deg,rgba(251,191,36,.07),transparent)}

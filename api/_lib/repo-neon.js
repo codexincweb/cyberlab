@@ -236,9 +236,26 @@ export function createNeonRepo(url) {
     followerIds: async (id, limit) => (await sql`SELECT follower FROM follows WHERE followee = ${id} LIMIT ${limit}`).map((r) => r.follower),
     /** A notification from the app itself (no sender). Skipped if the same kind was sent to this student in the last `hours`. */
     notifySystem: async (to, kind, hours) => {
-      if (await one(sql`SELECT 1 AS ok FROM notifications WHERE user_id = ${to} AND kind = ${kind} AND created_at > now() - make_interval(hours => ${hours})`)) return false;
+      if (await one(sql`SELECT 1 AS ok FROM notifications WHERE user_id = ${to} AND kind = ${kind} AND created_at > now() - make_interval(secs => ${hours * 3600})`)) return false;
       await sql`INSERT INTO notifications (user_id, kind) VALUES (${to}, ${kind})`; return true;
     },
+    /** Like notifyOnce, but one per recipient and kind within `seconds`, whoever sent it (used for chat). */
+    notifyThrottled: async (to, kind, from, seconds) => {
+      if (await one(sql`SELECT 1 AS ok FROM notifications WHERE user_id = ${to} AND kind = ${kind} AND created_at > now() - make_interval(secs => ${seconds})`)) return false;
+      await sql`INSERT INTO notifications (user_id, kind, from_user) VALUES (${to}, ${kind}, ${from})`; return true;
+    },
+    // ---------- squad invitations ----------
+    sqInviteAdd: async (squadId, userId, fromId) => { await sql`INSERT INTO squad_invites (squad_id, user_id, from_user) VALUES (${squadId}, ${userId}, ${fromId}) ON CONFLICT (squad_id, user_id) DO UPDATE SET from_user = EXCLUDED.from_user, created_at = now()`; },
+    sqInvitesFor: async (userId) => (await sql`
+      SELECT i.squad_id, i.created_at, s.name, s.color, s.crest, s.open, p.name AS from_name, p.visible AS from_visible,
+        (SELECT count(*)::int FROM squad_members m WHERE m.squad_id = s.id) AS members
+      FROM squad_invites i JOIN squads s ON s.id = i.squad_id LEFT JOIN profiles p ON p.user_id = i.from_user
+      WHERE i.user_id = ${userId} AND i.created_at > now() - interval '7 days' ORDER BY i.created_at DESC LIMIT 20`).map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString() })),
+    sqInviteGet: async (squadId, userId) => one(sql`SELECT squad_id, user_id, from_user, created_at FROM squad_invites WHERE squad_id = ${squadId} AND user_id = ${userId} AND created_at > now() - interval '7 days'`),
+    sqInviteDelete: (squadId, userId) => sql`DELETE FROM squad_invites WHERE squad_id = ${squadId} AND user_id = ${userId}`,
+    sqInviteClear: (userId) => sql`DELETE FROM squad_invites WHERE user_id = ${userId}`,
+    sqInvitePending: async (squadId) => (await sql`SELECT count(*)::int AS n FROM squad_invites WHERE squad_id = ${squadId} AND created_at > now() - interval '7 days'`)[0].n,
+    sqInvited: async (squadId, ids) => (ids.length ? (await sql`SELECT user_id FROM squad_invites WHERE squad_id = ${squadId} AND user_id = ANY(${ids}) AND created_at > now() - interval '7 days'`).map((r) => r.user_id) : []),
     pushUserIds: async (limit) => (await sql`SELECT DISTINCT user_id FROM push_subs LIMIT ${limit}`).map((r) => r.user_id),
     activitySince: async (hours) => (await sql`SELECT count(*)::int AS n FROM activity a JOIN profiles p ON p.user_id = a.user_id WHERE p.visible AND a.created_at > now() - make_interval(hours => ${hours})`)[0].n,
     // ---------- notifications ----------

@@ -9,7 +9,7 @@ export function createMemoryRepo() {
   const wkM = new Map(); const hallM = new Map(); const goneM = [];
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0; let noteM = []; let noteId = 0; const pushM = new Map();
-  const sqM = new Map(); const sqMemM = new Map(); let sqMsgM = []; let sqMsgId = 0; const sqReactM = new Map(); let btM = []; let btId = 0; const btFindM = [];
+  const sqInvM = new Map(); const sqM = new Map(); const sqMemM = new Map(); let sqMsgM = []; let sqMsgId = 0; const sqReactM = new Map(); let btM = []; let btId = 0; const btFindM = [];
   const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
@@ -153,6 +153,7 @@ export function createMemoryRepo() {
     sqSetLeader: async (id, userId) => { const s = sqM.get(id); if (s) s.leader = userId; },
     sqUpdate: async (id, motto, color, open, crest) => { const s = sqM.get(id); if (s) Object.assign(s, { motto, color, open, crest: crest || '' }); },
     sqDelete: async (id) => {
+      for (const k of [...sqInvM.keys()]) if (k.startsWith(id + '|')) sqInvM.delete(k);
       sqM.delete(id); for (const [k, m] of sqMemM) if (m.squad_id === id) sqMemM.delete(k);
       sqMsgM = sqMsgM.filter((m) => m.squad_id !== id); btM = btM.filter((b) => b.a_squad !== id && b.b_squad !== id);
     },
@@ -184,6 +185,22 @@ export function createMemoryRepo() {
       if (noteM.some((n) => n.user_id === to && n.kind === kind && now - n.t < hours * 3600000)) return false;
       noteM.unshift({ id: ++noteId, user_id: to, kind, from_user: null, t: now, read_at: null }); return true;
     },
+    notifyThrottled: async (to, kind, from, seconds) => {
+      const now = Date.now();
+      if (noteM.some((n) => n.user_id === to && n.kind === kind && now - n.t < seconds * 1000)) return false;
+      noteM.unshift({ id: ++noteId, user_id: to, kind, from_user: from, t: now, read_at: null }); return true;
+    },
+    // ---------- squad invitations ----------
+    sqInviteAdd: async (squadId, userId, fromId) => { sqInvM.set(`${squadId}|${userId}`, { squad_id: squadId, user_id: userId, from_user: fromId, t: Date.now() }); },
+    sqInvitesFor: async (userId) => [...sqInvM.values()].filter((i) => i.user_id === userId && Date.now() - i.t < 7 * 86400000 && sqM.get(i.squad_id)).sort((a, b) => b.t - a.t).map((i) => {
+      const s = sqM.get(i.squad_id); const p = profM.get(i.from_user);
+      return { squad_id: i.squad_id, created_at: new Date(i.t).toISOString(), name: s.name, color: s.color, crest: s.crest || '', open: s.open, from_name: p ? p.name : null, from_visible: p ? p.visible !== false : true, members: [...sqMemM.values()].filter((m) => m.squad_id === s.id).length };
+    }),
+    sqInviteGet: async (squadId, userId) => { const i = sqInvM.get(`${squadId}|${userId}`); return i && Date.now() - i.t < 7 * 86400000 ? { squad_id: i.squad_id, user_id: i.user_id, from_user: i.from_user, created_at: new Date(i.t).toISOString() } : null; },
+    sqInviteDelete: async (squadId, userId) => { sqInvM.delete(`${squadId}|${userId}`); },
+    sqInviteClear: async (userId) => { for (const [k, i] of sqInvM) if (i.user_id === userId) sqInvM.delete(k); },
+    sqInvitePending: async (squadId) => [...sqInvM.values()].filter((i) => i.squad_id === squadId && Date.now() - i.t < 7 * 86400000).length,
+    sqInvited: async (squadId, ids) => ids.filter((id) => { const i = sqInvM.get(`${squadId}|${id}`); return i && Date.now() - i.t < 7 * 86400000; }),
     pushUserIds: async (limit) => [...new Set([...pushM.values()].map((v) => v.userId))].slice(0, limit),
     activitySince: async (hours) => actM.filter((a) => { const p = profM.get(a.user_id); return p && p.visible !== false && Date.now() - new Date(a.created_at).getTime() < hours * 3600000; }).length,
     // ---------- notifications ----------

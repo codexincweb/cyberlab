@@ -232,3 +232,13 @@ CREATE TABLE IF NOT EXISTS battle_findings (
 
 -- Squad crests and reminders (v34). Safe to run again.
 ALTER TABLE squads ADD COLUMN IF NOT EXISTS crest text NOT NULL DEFAULT '';
+
+-- Squad invitations (v36). Safe to run again.
+CREATE TABLE IF NOT EXISTS squad_invites (
+  squad_id   uuid NOT NULL REFERENCES squads(id) ON DELETE CASCADE,
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  from_user  uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (squad_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS squad_invites_user_idx ON squad_invites (user_id);
