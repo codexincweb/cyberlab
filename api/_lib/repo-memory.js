@@ -10,7 +10,8 @@ export function createMemoryRepo() {
   const wkSorted = (week) => [...wkM.values()].filter((r) => r.week === week).sort((a, b) => b.xp - a.xp || Number(a.is_seed) - Number(b.is_seed) || a.t - b.t);
   const profM = new Map(); const followM = new Set(); const cheerM = new Set(); let actM = []; let actId = 0; let noteM = []; let noteId = 0; const pushM = new Map();
   const sqInvM = new Map(); const sqM = new Map(); const sqMemM = new Map(); let sqMsgM = []; let sqMsgId = 0; const sqReactM = new Map(); let btM = []; let btId = 0; const btFindM = [];
-  const presenceM = new Map(); const viewsM = new Map(); const visM = new Map();
+  const presenceM = new Map(); const seenPage = new Set();
+  const viewsM = new Map(); const visM = new Map();
   const repoPay = new Map(); const claimsM = new Map();
   const byEmail = (e) => [...users.values()].find((u) => u.email === e) || null;
   const pub = (u) => (u ? { ...u } : null);
@@ -88,7 +89,8 @@ export function createMemoryRepo() {
     track: async ({ vid, userId, path, day }) => {
       const o = presenceM.get(vid); presenceM.set(vid, { user_id: userId || (o && o.user_id) || null, seen: Date.now() });
       if (path !== null) {
-        const k = day + '|' + path; viewsM.set(k, (viewsM.get(k) || 0) + 1);
+        const pk = day + '|' + vid + '|' + path;
+        if (!seenPage.has(pk)) { seenPage.add(pk); const k = day + '|' + path; viewsM.set(k, (viewsM.get(k) || 0) + 1); }
         const vk = day + '|' + vid; const v = visM.get(vk); visM.set(vk, { day, vid, user_id: userId || (v && v.user_id) || null });
       }
     },

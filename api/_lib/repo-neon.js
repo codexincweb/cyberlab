@@ -122,7 +122,9 @@ export function createNeonRepo(url) {
       await sql`INSERT INTO presence (vid, user_id, seen_at) VALUES (${vid}, ${userId}, now())
         ON CONFLICT (vid) DO UPDATE SET seen_at = now(), user_id = COALESCE(EXCLUDED.user_id, presence.user_id)`;
       if (path !== null) {
-        await sql`INSERT INTO daily_views (day, path, n) VALUES (${day}, ${path}, 1) ON CONFLICT (day, path) DO UPDATE SET n = daily_views.n + 1`;
+        // Each person counts once per page per day: only the first open of a page adds a view.
+        const fresh = await sql`INSERT INTO daily_page_visitors (day, vid, path) VALUES (${day}, ${vid}, ${path}) ON CONFLICT DO NOTHING RETURNING 1 AS ok`;
+        if (fresh.length) await sql`INSERT INTO daily_views (day, path, n) VALUES (${day}, ${path}, 1) ON CONFLICT (day, path) DO UPDATE SET n = daily_views.n + 1`;
         await sql`INSERT INTO daily_visitors (day, vid, user_id) VALUES (${day}, ${vid}, ${userId})
           ON CONFLICT (day, vid) DO UPDATE SET user_id = COALESCE(EXCLUDED.user_id, daily_visitors.user_id)`;
       }
@@ -130,6 +132,7 @@ export function createNeonRepo(url) {
         await sql`DELETE FROM presence WHERE seen_at < now() - interval '2 days'`;
         await sql`DELETE FROM daily_views WHERE day < (now() - interval '120 days')::date`;
         await sql`DELETE FROM daily_visitors WHERE day < (now() - interval '120 days')::date`;
+        await sql`DELETE FROM daily_page_visitors WHERE day < (now() - interval '3 days')::date`;
       }
     },
     analytics: async ({ from, from7 }) => {

@@ -100,6 +100,12 @@ CREATE TABLE IF NOT EXISTS daily_views (
   n    integer NOT NULL DEFAULT 0,
   PRIMARY KEY (day, path)
 );
+CREATE TABLE IF NOT EXISTS daily_page_visitors (
+  day  date NOT NULL,
+  vid  text NOT NULL,
+  path text NOT NULL,
+  PRIMARY KEY (day, vid, path)
+);
 CREATE TABLE IF NOT EXISTS daily_visitors (
   day     date NOT NULL,
   vid     text NOT NULL,
